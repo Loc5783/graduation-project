@@ -4,8 +4,13 @@
   "main": "index.js",
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
-    "@react-native-async-storage/async-storage": "^3.1.1",
-    "expo": "~58.0.25",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.0.26",
+    "expo-audio": "~58.0.12",
+    "expo-device": "~58.0.5",
+    "expo-font": "~58.0.12",
+    "expo-network": "~58.0.5",
+    "expo-notifications": "~58.1.9",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1"
@@ -15,7 +20,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "check:fcm": "node scripts/checkGoogleServices.js"
   },
   "private": true,
   "devDependencies": {

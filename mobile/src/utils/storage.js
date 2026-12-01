@@ -7,22 +7,39 @@ export const STORAGE_KEYS = {
   ALERT_SETTINGS: 'shp_alert_settings'
 };
 
-// Mặc định địa chỉ máy chủ backend:
-// - Máy thật cùng mạng Wi-Fi hoặc qua LAN: http://192.168.1.178:5000
-// - Cáp USB chuyển tiếp: http://localhost:5000
-// - Máy ảo Android Emulator: http://10.0.2.2:5000
-export const DEFAULT_SERVER_URL = 'http://192.168.1.178:5000';
+// Kết nối ưu tiên khi kiểm thử trực tiếp bằng cáp USB.
+// Chạy `adb reverse tcp:5000 tcp:5000` để điện thoại truy cập backend
+// của laptop mà không phụ thuộc địa chỉ IP của mạng Wi-Fi.
+export const USB_SERVER_URL = 'http://127.0.0.1:5000';
+export const DEFAULT_SERVER_URL = USB_SERVER_URL;
+
+export function normalizeServerUrl(value) {
+  if (typeof value !== 'string') return null;
+  const candidate = value.trim().replace(/\/+$/, '');
+  if (!candidate || candidate.length > 200) return null;
+
+  try {
+    const parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    if (!parsed.hostname || parsed.username || parsed.password) return null;
+    if ((parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
 
 export async function getServerUrl() {
   try {
     const saved = await AsyncStorage.getItem(STORAGE_KEYS.SERVER_URL);
-    // Older builds saved the USB-only loopback address. On a physical phone,
-    // localhost points to the phone itself, so migrate it to the LAN default.
-    if (saved && /^https?:\/\/(localhost|127\.0\.0\.1):5000\/?$/i.test(saved)) {
+    const normalized = normalizeServerUrl(saved);
+    // Repair values that are not valid server URLs. Loopback is intentionally
+    // valid because the release app supports direct USB via adb reverse.
+    if (saved && !normalized) {
       await AsyncStorage.setItem(STORAGE_KEYS.SERVER_URL, DEFAULT_SERVER_URL);
       return DEFAULT_SERVER_URL;
     }
-    return saved || DEFAULT_SERVER_URL;
+    return normalized || DEFAULT_SERVER_URL;
   } catch {
     return DEFAULT_SERVER_URL;
   }
@@ -30,7 +47,8 @@ export async function getServerUrl() {
 
 export async function setServerUrl(url) {
   try {
-    const cleanUrl = url.trim().replace(/\/+$/, '');
+    const cleanUrl = normalizeServerUrl(url);
+    if (!cleanUrl) return null;
     await AsyncStorage.setItem(STORAGE_KEYS.SERVER_URL, cleanUrl);
     return cleanUrl;
   } catch (err) {

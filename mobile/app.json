@@ -16,10 +16,27 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.anonymous.smarthomeprivacy"
+      "package": "com.anonymous.smarthomeprivacy",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#1A73E8"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f501e48a-c9c1-45b3-9d23-59c2eeff839f"
+      }
+    },
+    "owner": "huu-locs-team"
   }
 }

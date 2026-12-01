@@ -1,0 +1,34 @@
+# Dependencies and generated output
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+
+# Local environment and logs
+.env*.local
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+
+# Signing credentials and private service-account keys
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+*.keystore.private
+google-services-private*.json
+
+# TypeScript cache
+*.tsbuildinfo
+
+# The Firebase Android client config is intentionally included in EAS builds.
+!google-services.json

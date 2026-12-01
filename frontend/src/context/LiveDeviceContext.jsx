@@ -3,7 +3,7 @@ import { useAuthContext } from './AuthContext.jsx';
 import { apiRequest, isPreviewMode } from '../services/authService.js';
 
 const EMPTY = { devices: [], loading: false, error: false, receivedAt: null };
-const LiveDeviceContext = createContext(EMPTY);
+export const LiveDeviceContext = createContext(EMPTY);
 export const useLiveDevices = () => useContext(LiveDeviceContext);
 
 export function LiveDeviceProvider({ children }) {

@@ -1,12 +1,12 @@
 /**
- * Cấu hình thiết bị: Ổ cắm thông minh
+ * Cấu hình thiết bị: Hẹn giờ thiết bị thông minh
  * Người phụ trách: Nhật Anh (nhatanh)
  * Lưu ý: Đây là cấu hình DEMO giả định, chưa đối chiếu backend chính thức.
  * Phân biệt riêng biệt công suất tức thời (W) và điện năng tiêu thụ tích lũy (kWh).
  */
 export const smartPlugConfig = {
   id: 'smart-plug',
-  name: 'Ổ cắm thông minh',
+  name: 'Hẹn giờ thiết bị thông minh',
   owner: 'Nhật Anh',
   icon: 'plug',
   mqtt: {

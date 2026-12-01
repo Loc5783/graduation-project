@@ -3,64 +3,71 @@ import { Vibration, Platform } from 'react-native';
 import { getLiveDevicesApi } from '../api/devicesApi';
 import { getNotificationsApi } from '../api/notificationsApi';
 import { useAuth } from './AuthContext';
+import { getEnvironmentStatus } from '../utils/environmentStatus';
 
 const AlertContext = createContext(null);
 
+const EMPTY_ALERT_STATE = {
+  ownerKey: null,
+  activeAlerts: [],
+  latestGasLevel: 'UNKNOWN',
+  unreadNotificationsCount: 0,
+  notifications: [],
+  notificationsError: null,
+  isLiveConnected: false
+};
+
 export function AlertProvider({ children }) {
-  const { isAuthenticated } = useAuth();
-  const [activeAlerts, setActiveAlerts] = useState([]);
-  const [latestGasLevel, setLatestGasLevel] = useState('SAFE');
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
-  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const { isAuthenticated, currentUser } = useAuth();
+  const userKey = isAuthenticated ? (currentUser?.id || currentUser?._id || '__authenticated__') : null;
+
+  const [alertState, setAlertState] = useState(EMPTY_ALERT_STATE);
   const [isVibrationEnabled, setIsVibrationEnabled] = useState(true);
 
   const prevCriticalAlertIdsRef = useRef(new Set());
   const pollingRef = useRef(null);
+  const authGenRef = useRef(0);
+  const userKeyRef = useRef(userKey);
 
-  /**
-   * Phân tích và phát hiện các mối nguy hiểm thời gian thực từ dữ liệu thiết bị sống
-   */
-  const processLiveTelemetry = useCallback((devicesList) => {
-    if (!Array.isArray(devicesList)) return [];
+  const analyzeLiveTelemetry = useCallback((devicesList) => {
+    if (!Array.isArray(devicesList)) return { alerts: [], gasLevel: 'UNKNOWN' };
     const alerts = [];
+    let gasLevel = 'UNKNOWN';
 
     for (const dev of devicesList) {
       const data = dev.data || {};
       const devId = dev.id;
 
-      // 1. Cảm biến Môi trường: Rò rỉ Gas
       if (devId === 'environment-sensor') {
-        const gasAlert = data.alertLevel;
-        setLatestGasLevel(gasAlert || 'SAFE');
+        gasLevel = getEnvironmentStatus(dev).code;
 
-        if (gasAlert === 'DANGER') {
+        if (gasLevel === 'DANGER') {
           alerts.push({
-            id: `gas-danger-${Date.now()}`,
+            id: `gas-danger-${devId}`,
             type: 'gas',
             severity: 'CRITICAL',
-            title: '🚨 NGUY HIỂM: RÒ RỈ KHÍ GAS MỨC CAO!',
-            message: `Nồng độ khí gas đo được: ${data.gasRaw ?? 'Cao'} ADC. Còi báo động đang kêu!`,
+            title: '🚨 Cảm biến gas vượt ngưỡng nguy hiểm',
+            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Kiểm tra khu vực và cảm biến.`,
             deviceId: devId,
             timestamp: new Date()
           });
-        } else if (gasAlert === 'WARNING') {
+        } else if (gasLevel === 'WARNING') {
           alerts.push({
-            id: `gas-warning-${Date.now()}`,
+            id: `gas-warning-${devId}`,
             type: 'gas',
             severity: 'WARNING',
-            title: '⚠️ CẢNH BÁO: Phát hiện khí Gas trong nhà',
-            message: `Nồng độ khí gas đo được: ${data.gasRaw ?? 'Vượt ngưỡng'} ADC. Hãy kiểm tra khu vực bếp.`,
+            title: '⚠️ Cảm biến gas vượt ngưỡng cảnh báo',
+            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Hãy kiểm tra khu vực.`,
             deviceId: devId,
             timestamp: new Date()
           });
         }
       }
 
-      // 2. Khóa cửa thông minh: Cạy cửa, cửa mở lâu, báo động
       if (devId === 'smart-door-lock') {
         if (data.forcedOpen || data.alarm) {
           alerts.push({
-            id: `door-alarm-${Date.now()}`,
+            id: `door-alarm-${devId}`,
             type: 'security',
             severity: 'CRITICAL',
             title: '🚨 CẢNH BÁO AN NINH: PHÁT HIỆN CẠY CỬA!',
@@ -70,7 +77,7 @@ export function AlertProvider({ children }) {
           });
         } else if (data.heldOpen) {
           alerts.push({
-            id: `door-held-${Date.now()}`,
+            id: `door-held-${devId}`,
             type: 'security',
             severity: 'WARNING',
             title: '⚠️ Cửa chính đang mở quá lâu',
@@ -81,11 +88,10 @@ export function AlertProvider({ children }) {
         }
       }
 
-      // 3. Cửa sổ thông minh: Cạy cửa sổ / Chuyển động đêm
       if (devId === 'window-sensor') {
         if (data.alarm) {
           alerts.push({
-            id: `window-alarm-${Date.now()}`,
+            id: `window-alarm-${devId}`,
             type: 'security',
             severity: 'CRITICAL',
             title: '🚨 BÁO ĐỘNG CỬA SỔ BỊ CẠY MỞ!',
@@ -96,26 +102,24 @@ export function AlertProvider({ children }) {
         }
       }
 
-      // 4. Ổ cắm thông minh: Quá tải điện chập cháy
       if (devId === 'smart-plug') {
         if (data.isOverloaded) {
           alerts.push({
-            id: `plug-overload-${Date.now()}`,
+            id: `plug-overload-${devId}`,
             type: 'power',
             severity: 'CRITICAL',
             title: '🔥 NGUY HIỂM: QUÁ TẢI ĐIỆN Ổ CẮM!',
-            message: `Dòng điện vượt ngưỡng an toàn. Rơ-le đã tự động ngắt nguồn để chống cháy nổ.`,
+            message: 'Dòng điện vượt ngưỡng an toàn. Rơ-le đã tự động ngắt nguồn để chống cháy nổ.',
             deviceId: devId,
             timestamp: new Date()
           });
         }
       }
 
-      // 5. Thùng rác thông minh: Đầy rác
       if (devId === 'smart-bin') {
         if (typeof data.fillPercent === 'number' && data.fillPercent >= 90) {
           alerts.push({
-            id: `bin-full-${Date.now()}`,
+            id: `bin-full-${devId}`,
             type: 'bin',
             severity: 'WARNING',
             title: '🗑️ Thùng rác đã đầy (>90%)',
@@ -127,30 +131,33 @@ export function AlertProvider({ children }) {
       }
     }
 
-    return alerts;
+    return { alerts, gasLevel };
   }, []);
 
-  /**
-   * Vòng lặp giám sát trực tiếp (Direct Live Alert Polling)
-   */
   const pollAlerts = useCallback(async () => {
-    if (!isAuthenticated) return;
+    const activeKey = userKeyRef.current;
+    if (!activeKey) return;
+    const gen = authGenRef.current;
 
     try {
-      // 1. Quét dữ liệu tức thời của các thiết bị
       const liveRes = await getLiveDevicesApi();
-      if (liveRes.success && Array.isArray(liveRes.data?.devices)) {
-        setIsLiveConnected(true);
-        const newAlerts = processLiveTelemetry(liveRes.data.devices);
-        setActiveAlerts(newAlerts);
+      if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
 
-        // Kích hoạt rung khẩn cấp nếu có cảnh báo CRITICAL mới
-        const criticalAlerts = newAlerts.filter(a => a.severity === 'CRITICAL');
+      if (liveRes.success && Array.isArray(liveRes.data?.devices)) {
+        const { alerts: newAlerts, gasLevel } = analyzeLiveTelemetry(liveRes.data.devices);
+        setAlertState((prev) => ({
+          ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+          ownerKey: activeKey,
+          isLiveConnected: true,
+          latestGasLevel: gasLevel,
+          activeAlerts: newAlerts
+        }));
+
+        const criticalAlerts = newAlerts.filter((a) => a.severity === 'CRITICAL');
         if (criticalAlerts.length > 0 && isVibrationEnabled) {
-          const newCriticalKey = criticalAlerts.map(a => a.type).join('-');
+          const newCriticalKey = criticalAlerts.map((a) => a.type).join('-');
           if (!prevCriticalAlertIdsRef.current.has(newCriticalKey)) {
             prevCriticalAlertIdsRef.current.add(newCriticalKey);
-            // Kiểu rung khẩn cấp: Rung 500ms - Nghỉ 200ms - Rung 500ms
             if (Platform.OS !== 'web') {
               Vibration.vibrate([0, 500, 200, 500]);
             }
@@ -159,44 +166,119 @@ export function AlertProvider({ children }) {
           prevCriticalAlertIdsRef.current.clear();
         }
       } else {
-        setIsLiveConnected(false);
+        setAlertState((prev) => ({
+          ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+          ownerKey: activeKey,
+          isLiveConnected: false,
+          latestGasLevel: 'UNKNOWN'
+        }));
       }
 
-      // 2. Quét số lượng thông báo chưa đọc trong hộp thư
-      const notifRes = await getNotificationsApi({ limit: 1 });
-      if (notifRes.success && typeof notifRes.data?.unreadCount === 'number') {
-        setUnreadNotificationsCount(notifRes.data.unreadCount);
+      const notifRes = await getNotificationsApi({ limit: 50 });
+      if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
+
+      if (notifRes.success && Array.isArray(notifRes.data?.items) && typeof notifRes.data?.unreadCount === 'number') {
+        setAlertState((prev) => ({
+          ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+          ownerKey: activeKey,
+          notifications: notifRes.data.items,
+          unreadNotificationsCount: notifRes.data.unreadCount,
+          notificationsError: null
+        }));
+      } else {
+        setAlertState((prev) => ({
+          ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+          ownerKey: activeKey,
+          notificationsError: notifRes.message || 'Không tải được thông báo.'
+        }));
       }
-    } catch (err) {
-      setIsLiveConnected(false);
+    } catch {
+      if (gen === authGenRef.current && userKeyRef.current === activeKey) {
+        setAlertState((prev) => ({
+          ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+          ownerKey: activeKey,
+          isLiveConnected: false,
+          latestGasLevel: 'UNKNOWN'
+        }));
+      }
     }
-  }, [isAuthenticated, isVibrationEnabled, processLiveTelemetry]);
+  }, [isVibrationEnabled, analyzeLiveTelemetry]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setActiveAlerts([]);
-      setIsLiveConnected(false);
-      if (pollingRef.current) clearInterval(pollingRef.current);
-      return;
+    authGenRef.current += 1;
+    userKeyRef.current = userKey;
+    const criticalIds = prevCriticalAlertIdsRef.current;
+    criticalIds.clear();
+
+    if (!userKey) {
+      return () => {
+        authGenRef.current += 1;
+      };
     }
 
-    // Quét ngay lập tức
-    pollAlerts();
+    let isMounted = true;
+    async function startPolling() {
+      await pollAlerts();
+    }
+    startPolling();
 
-    // Thiết lập chu kỳ quét mỗi 2.5 giây để đảm bảo nhận thông báo trực tiếp gần như tức thời
-    pollingRef.current = setInterval(pollAlerts, 2500);
+    pollingRef.current = setInterval(() => {
+      if (isMounted) {
+        pollAlerts();
+      }
+    }, 2500);
 
     return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
+      isMounted = false;
+      authGenRef.current += 1;
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+      criticalIds.clear();
+      setAlertState(EMPTY_ALERT_STATE);
     };
-  }, [isAuthenticated, pollAlerts]);
+  }, [userKey, pollAlerts]);
 
   const dismissAlert = (alertId) => {
-    setActiveAlerts(prev => prev.filter(a => a.id !== alertId));
+    setAlertState((prev) => ({
+      ...prev,
+      activeAlerts: prev.activeAlerts.filter((a) => a.id !== alertId)
+    }));
   };
 
-  const criticalCount = activeAlerts.filter(a => a.severity === 'CRITICAL').length;
-  const warningCount = activeAlerts.filter(a => a.severity === 'WARNING').length;
+  const isScopedToCurrentUser = Boolean(userKey && alertState.ownerKey === userKey);
+  const activeAlerts = isScopedToCurrentUser ? alertState.activeAlerts : [];
+  const criticalCount = activeAlerts.filter((a) => a.severity === 'CRITICAL').length;
+  const warningCount = activeAlerts.filter((a) => a.severity === 'WARNING').length;
+
+  const refreshNotifications = useCallback(async () => {
+    const activeKey = userKeyRef.current;
+    if (!activeKey) return { success: false, code: 'NOT_AUTHENTICATED' };
+    const gen = authGenRef.current;
+
+    const result = await getNotificationsApi({ limit: 50 });
+    if (gen !== authGenRef.current || userKeyRef.current !== activeKey) {
+      return result;
+    }
+
+    if (result.success && Array.isArray(result.data?.items) && typeof result.data?.unreadCount === 'number') {
+      setAlertState((prev) => ({
+        ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+        ownerKey: activeKey,
+        notifications: result.data.items,
+        unreadNotificationsCount: result.data.unreadCount,
+        notificationsError: null
+      }));
+    } else {
+      setAlertState((prev) => ({
+        ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
+        ownerKey: activeKey,
+        notificationsError: result.message || 'Không tải được thông báo.'
+      }));
+    }
+    return result;
+  }, []);
 
   return (
     <AlertContext.Provider
@@ -204,9 +286,12 @@ export function AlertProvider({ children }) {
         activeAlerts,
         criticalCount,
         warningCount,
-        latestGasLevel,
-        unreadNotificationsCount,
-        isLiveConnected,
+        latestGasLevel: isScopedToCurrentUser ? alertState.latestGasLevel : 'UNKNOWN',
+        unreadNotificationsCount: isScopedToCurrentUser ? alertState.unreadNotificationsCount : 0,
+        notifications: isScopedToCurrentUser ? alertState.notifications : [],
+        notificationsError: isScopedToCurrentUser ? alertState.notificationsError : null,
+        refreshNotifications,
+        isLiveConnected: isScopedToCurrentUser ? alertState.isLiveConnected : false,
         isVibrationEnabled,
         setIsVibrationEnabled,
         dismissAlert,

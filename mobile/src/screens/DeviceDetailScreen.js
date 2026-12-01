@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,13 +13,16 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
 import { getDeviceHistoryApi } from '../api/devicesApi';
+import { getEnvironmentStatus } from '../utils/environmentStatus';
+import { telemetryEntries, historySummary } from '../utils/telemetryDisplay';
 
 export default function DeviceDetailScreen({ device, onBack }) {
-  const { liveData, updateDeviceName, unclaimDevice, togglePlug, resetPlugOverload } = useDevices();
+  const { liveData, updateDeviceName, unclaimDevice } = useDevices();
 
   const isOwner = device.access === 'owner';
   const live = liveData[device.id];
   const data = live?.data || {};
+  const environmentStatus = device.id === 'environment-sensor' ? getEnvironmentStatus(live) : null;
 
   const [customName, setCustomName] = useState(device.customName || '');
   const [isUpdatingName, setIsUpdatingName] = useState(false);
@@ -27,23 +30,25 @@ export default function DeviceDetailScreen({ device, onBack }) {
 
   const [historyItems, setHistoryItems] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
-
-  const loadHistory = useCallback(async () => {
-    try {
-      const res = await getDeviceHistoryApi(device.id, 20);
-      if (res.success && Array.isArray(res.data?.items)) {
-        setHistoryItems(res.data.items);
-      }
-    } catch (err) {
-      console.warn('Lỗi tải lịch sử:', err);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, [device.id]);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    let ignore = false;
+    async function fetchHistory() {
+      try {
+        const res = await getDeviceHistoryApi(device.id, 20);
+        if (!ignore && res.success && Array.isArray(res.data?.items)) {
+          setHistoryItems(res.data.items);
+        }
+      } catch (err) {
+        console.warn('Lỗi tải lịch sử:', err);
+      } finally {
+        if (!ignore) setLoadingHistory(false);
+      }
+    }
+    fetchHistory();
+    return () => { ignore = true; };
+  }, [device.id]);
 
   const handleSaveName = async () => {
     if (!isOwner) return;
@@ -153,13 +158,21 @@ export default function DeviceDetailScreen({ device, onBack }) {
         {/* Bảng Dữ liệu viễn trắc tức thời */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Dữ liệu viễn trắc trực tiếp</Text>
+          {environmentStatus && (
+            <View style={[styles.environmentStatusBox, { borderColor: environmentStatus.color }]}>
+              <Text style={[styles.environmentStatusLabel, { color: environmentStatus.color }]}>
+                Trạng thái khí gas: {environmentStatus.text}
+              </Text>
+              <Text style={styles.environmentStatusNote}>
+                gasRaw là giá trị ADC thô của cảm biến, không phải nồng độ ppm đã hiệu chuẩn.
+              </Text>
+            </View>
+          )}
           <View style={styles.telemetryTable}>
-            {Object.entries(data).map(([key, val]) => (
+            {telemetryEntries(data).map(({ key, label, value }) => (
               <View key={key} style={styles.tableRow}>
-                <Text style={styles.tableKey}>{key}:</Text>
-                <Text style={styles.tableVal}>
-                  {typeof val === 'boolean' ? (val ? 'BẬT / CÓ' : 'TẮT / KHÔNG') : String(val)}
-                </Text>
+                <Text style={styles.tableKey}>{label}</Text>
+                <Text style={styles.tableVal}>{value}</Text>
               </View>
             ))}
             {Object.keys(data).length === 0 && (
@@ -176,16 +189,41 @@ export default function DeviceDetailScreen({ device, onBack }) {
           ) : historyItems.length === 0 ? (
             <Text style={styles.emptyHint}>Không có lịch sử quan sát trong lần sở hữu này.</Text>
           ) : (
-            historyItems.slice(0, 10).map((item, idx) => (
-              <View key={idx} style={styles.historyRow}>
-                <Text style={styles.historyTime}>
-                  {new Date(item.observedAt).toLocaleTimeString()}
+            <>
+              {historyItems.slice(0, 10).map((item, idx) => (
+                <View key={idx} style={styles.historyRow}>
+                  <View style={styles.historyMetaRow}>
+                    <Ionicons name="time-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                    <Text style={styles.historyTime}>
+                      {new Date(item.observedAt).toLocaleTimeString('vi-VN')} · {new Date(item.observedAt).toLocaleDateString('vi-VN')}
+                    </Text>
+                  </View>
+                  <Text style={styles.historyData} numberOfLines={3}>
+                    {historySummary(item.data)}
+                  </Text>
+                </View>
+              ))}
+
+              <TouchableOpacity
+                style={styles.toggleJsonBtn}
+                onPress={() => setShowRawJson(prev => !prev)}
+                accessibilityRole="button"
+                accessibilityLabel="Bật tắt hiển thị chi tiết kỹ thuật JSON"
+              >
+                <Ionicons name={showRawJson ? "chevron-up" : "code-slash-outline"} size={16} color="#0f766e" />
+                <Text style={styles.toggleJsonBtnText}>
+                  {showRawJson ? 'Thu gọn chi tiết kỹ thuật' : 'Xem chi tiết kỹ thuật (JSON thô)'}
                 </Text>
-                <Text style={styles.historyData} numberOfLines={1}>
-                  {JSON.stringify(item.data)}
-                </Text>
-              </View>
-            ))
+              </TouchableOpacity>
+
+              {showRawJson && (
+                <View style={styles.rawJsonBox}>
+                  <Text style={styles.rawJsonText}>
+                    {JSON.stringify(historyItems.slice(0, 5).map(h => ({ time: h.observedAt, data: h.data })), null, 2)}
+                  </Text>
+                </View>
+              )}
+            </>
           )}
         </View>
 
@@ -304,6 +342,21 @@ const styles = StyleSheet.create({
     color: '#1e293b',
     marginBottom: 12
   },
+  environmentStatusBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12
+  },
+  environmentStatusLabel: {
+    fontWeight: '700',
+    fontSize: 14
+  },
+  environmentStatusNote: {
+    color: '#475569',
+    marginTop: 5,
+    fontSize: 12
+  },
   nameInputRow: {
     flexDirection: 'row',
     gap: 8
@@ -354,21 +407,51 @@ const styles = StyleSheet.create({
     color: '#0f172a'
   },
   historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9'
   },
+  historyMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 3
+  },
   historyTime: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748b',
-    width: 70
+    fontWeight: '600'
   },
   historyData: {
     fontSize: 12,
     color: '#334155',
-    flex: 1
+    lineHeight: 17
+  },
+  toggleJsonBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    gap: 6
+  },
+  toggleJsonBtnText: {
+    color: '#0f766e',
+    fontSize: 12,
+    fontWeight: '700'
+  },
+  rawJsonBox: {
+    backgroundColor: '#0f172a',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 6
+  },
+  rawJsonText: {
+    color: '#38bdf8',
+    fontSize: 10,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    lineHeight: 14
   },
   emptyHint: {
     fontSize: 12,

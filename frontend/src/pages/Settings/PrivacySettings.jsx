@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { useLanguage, getErrorMessage } from '../../context/LanguageContext.jsx';
+import { useMyDevices } from '../../context/MyDevicesContext.jsx';
 import { usePrivacySettings } from './usePrivacySettings.js';
 import PrivacyDataActions from './PrivacyDataActions.jsx';
 import './PrivacyReport.css';
@@ -69,12 +70,26 @@ export default function PrivacySettings({ onHookReady } = {}) {
     }
   };
 
+  const myDevices = useMyDevices();
+  const devicesList = myDevices?.devices || [];
+  const ownedDevices = devicesList.filter(d => d.access === 'owner');
+  const isOnlyViewer = myDevices?.isProvided && devicesList.length > 0 && ownedDevices.length === 0;
+
   return (
     <div className="privacy-settings-page">
       <div className="settings-page-header">
         <h2 className="settings-page-title">{t('privacy_title')}</h2>
         <p className="settings-page-desc">{t('privacy_subtitle')}</p>
       </div>
+
+      {isOnlyViewer && (
+        <div className="alert alert-warning" role="note" style={{ marginBottom: '1.25rem' }}>
+          ℹ️ <strong>{t('user_role_viewer')}:</strong>{' '}
+          {t('user_role_viewer') === 'Viewer'
+            ? 'You have Viewer access to shared devices. Under privacy policies, only the device Owner can change retention periods or delete data.'
+            : 'Tài khoản của bạn chỉ có quyền Người xem đối với các thiết bị được chia sẻ. Theo chính sách quyền riêng tư, chỉ Chủ sở hữu mới có quyền thay đổi thời hạn lưu trữ hoặc xóa dữ liệu.'}
+        </div>
+      )}
 
       {/* Thanh trạng thái lưu và thông báo lỗi tải */}
       <div className="settings-status-bar" role="status" aria-live="polite" style={{ marginBottom: '1.25rem' }}>
@@ -195,6 +210,8 @@ export default function PrivacySettings({ onHookReady } = {}) {
           >
             ℹ️ {t('privacy_retention_disclaimer')}
           </div>
+          {/* Mô tả chi tiết chính sách lưu trữ hệ thống */}
+          <PrivacyDataActions kind="retention" />
         </section>
 
         {/* Báo cáo và xóa dữ liệu thật của tài khoản */}

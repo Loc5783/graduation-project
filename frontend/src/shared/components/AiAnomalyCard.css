@@ -1,0 +1,309 @@
+/* AiAnomalyCard.css - Tích hợp hệ thống màu Dark / Light / High Contrast */
+.ai-anomaly-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+  animation: shpCardRise 0.35s ease-out both;
+}
+
+.ai-anomaly-card:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-2px);
+}
+
+.ai-sparkle-icon,
+.inline-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+.ai-sparkle-icon {
+  animation: shpSparkleSpin 6s linear infinite;
+}
+
+.anomaly-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.anomaly-title-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-sparkle-icon {
+  font-size: 24px;
+}
+
+.anomaly-main-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.anomaly-badge-engine {
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
+  padding: 2px 8px;
+  border-radius: 12px;
+  display: inline-block;
+  margin-top: 2px;
+}
+
+.anomaly-status-message {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.insufficient-data-hint {
+  background: var(--color-bg-subtle);
+  border-left: 3px solid var(--color-text-muted);
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  border-radius: 4px;
+}
+
+.anomalies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.anomaly-item {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: border-color var(--transition-fast);
+  animation: shpFadeInUp 0.3s ease-out both;
+}
+
+.anomaly-item:hover {
+  border-color: var(--color-border-hover);
+}
+
+.anomaly-item-top {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.device-tag {
+  background: var(--color-bg-page);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.confidence-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+.conf-cao, .conf-high {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}
+
+.conf-trung_bình, .conf-medium {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+}
+
+.conf-thấp, .conf-low {
+  background: var(--color-bg-page);
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+}
+
+.window-tag {
+  font-size: 11px;
+  color: var(--color-text-subtle);
+  margin-left: auto;
+}
+
+.anomaly-item-title {
+  margin: 4px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.anomaly-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.anomaly-evidence-box {
+  background: var(--color-bg-page);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.evidence-heading {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-bottom: 6px;
+}
+
+.anomaly-evidence-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.anomaly-evidence-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.evidence-label-text {
+  color: var(--color-text-muted);
+}
+
+.evidence-value-text {
+  color: var(--color-text-main);
+  font-weight: 600;
+}
+
+.suggested-action-box {
+  background: var(--color-primary-light);
+  border-left: 3px solid var(--color-primary);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--color-text-main);
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+
+.suggested-action-box strong {
+  color: var(--color-primary);
+}
+
+.feedback-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.feedback-prompt {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.feedback-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-fb {
+  background: var(--color-bg-page);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-fb:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-main);
+  transform: translateY(-1px);
+}
+
+.btn-fb-active-good {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.btn-fb-active-bad {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
+}
+
+.anomaly-loading {
+  padding: 16px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+@keyframes shpCardRise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shpFadeInUp {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shpSparkleSpin {
+  0%, 85%, 100% { transform: rotate(0deg) scale(1); }
+  92% { transform: rotate(15deg) scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-anomaly-card,
+  .anomaly-item,
+  .ai-sparkle-icon,
+  .btn-fb {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ai-anomaly-card:hover,
+  .btn-fb:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .ai-anomaly-card {
+    padding: 12px 14px;
+  }
+  .feedback-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}

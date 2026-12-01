@@ -24,9 +24,9 @@ function extractSessionCookie(setCookieHeader) {
  * Trình gửi HTTP request tự động quản lý phiên Cookie và Base URL
  */
 export async function apiRequest(endpoint, options = {}) {
-  const baseUrl = await getServerUrl();
+  const baseUrl = options.baseUrl || await getServerUrl();
   const fullUrl = `${baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
-  const storedCookie = await getSessionCookie();
+  const storedCookie = options.baseUrl ? null : await getSessionCookie();
 
   const headers = {
     'Accept': 'application/json',

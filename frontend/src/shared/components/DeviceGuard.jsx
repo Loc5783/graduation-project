@@ -4,6 +4,8 @@ import { useAuthContext } from '../../context/AuthContext.jsx';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useMyDevices } from '../../context/MyDevicesContext.jsx';
 import DeviceShareManager from './DeviceShareManager.jsx';
+import DevicePrivacyCard from './DevicePrivacyCard.jsx';
+import MaintenanceLogPanel from './MaintenanceLogPanel.jsx';
 import { getDeviceDetails } from '../../services/myDeviceService.js';
 import './DeviceGuard.css';
 import { DEVICE_FIELD_LABELS } from './LiveDevicePanel.jsx';
@@ -205,6 +207,12 @@ export default function DeviceGuard({ deviceId, children }) {
           : (isEn ? 'Live readings and history are hidden. The owner can turn collection back on below.'
             : 'Số đo trực tiếp và lịch sử đang được ẩn. Chủ sở hữu có thể bật lại ở phần quản lý bên dưới.')}</p>
       </div> : <div className="device-module-content">{children}</div>}
+
+      {/* Bảng Quyền riêng tư minh bạch trên từng thiết bị */}
+      <DevicePrivacyCard deviceId={deviceId} />
+
+      {/* Sổ bảo trì & cấp quyền truy cập theo nhu cầu */}
+      <MaintenanceLogPanel deviceId={deviceId} />
 
       {/* Khu vực chia sẻ thiết bị (Chỉ hiển thị cho chủ sở hữu) */}
       {isDeviceOwner && (

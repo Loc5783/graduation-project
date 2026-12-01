@@ -14,13 +14,27 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
 import { useAlerts } from '../context/AlertContext';
+import { deriveSafetySummary } from '../utils/safetySummary';
 import Header from '../components/Header';
 import AlertBanner from '../components/AlertBanner';
 import DeviceCard from '../components/DeviceCard';
 
 export default function DashboardScreen({ onSelectDevice, onOpenNotifications, onOpenAlerts }) {
-  const { devices, loading, refreshing, reloadAll, claimDevice } = useDevices();
-  const { latestGasLevel, criticalCount } = useAlerts();
+  const { devices, loading, refreshing, reloadAll, claimDevice, liveData } = useDevices();
+  const { latestGasLevel, isLiveConnected, activeAlerts } = useAlerts();
+
+  const safety = deriveSafetySummary({
+    hubConnected: isLiveConnected,
+    loading,
+    devices,
+    activeAlerts,
+    liveData
+  });
+  const gasSummaryText = latestGasLevel === 'DANGER' ? 'NGUY HIỂM!' :
+    latestGasLevel === 'WARNING' ? 'Cảnh báo' : latestGasLevel === 'WARMUP' ? 'Đang làm nóng' :
+      latestGasLevel === 'SAFE' ? 'Bình thường' : 'Chưa có dữ liệu';
+  const gasSummaryColor = latestGasLevel === 'DANGER' ? '#dc2626' :
+    latestGasLevel === 'WARNING' ? '#d97706' : latestGasLevel === 'SAFE' ? '#059669' : '#64748b';
 
   // State Modal ghép nối thiết bị mới
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -80,19 +94,21 @@ export default function DashboardScreen({ onSelectDevice, onOpenNotifications, o
         {/* Thanh Tóm Tắt An Toàn Toàn Nhà */}
         <View style={styles.summaryBar}>
           <TouchableOpacity
-            style={[styles.summaryCard, criticalCount > 0 ? styles.summaryDanger : styles.summaryNormal]}
+            style={[styles.summaryCard, safety.status === 'danger' ? styles.summaryDanger : styles.summaryNormal]}
             onPress={onOpenAlerts}
             activeOpacity={0.8}
+            accessibilityLabel={`Trạng thái an ninh: ${safety.title}`}
+            accessibilityRole="button"
           >
             <Ionicons
-              name={criticalCount > 0 ? 'alert-circle' : 'shield-checkmark'}
+              name={safety.status === 'danger' ? 'flame' : safety.status === 'warning' ? 'alert-circle' : safety.status === 'offline' ? 'cloud-offline-outline' : safety.status === 'safe' ? 'shield-checkmark' : 'help-circle-outline'}
               size={22}
-              color={criticalCount > 0 ? '#ef4444' : '#10b981'}
+              color={safety.status === 'danger' ? '#ef4444' : safety.status === 'warning' || safety.status === 'offline' ? '#d97706' : safety.status === 'safe' ? '#10b981' : '#64748b'}
             />
             <View style={styles.summaryTextGroup}>
               <Text style={styles.summaryTitle}>Trạng thái An ninh</Text>
-              <Text style={[styles.summaryStatus, criticalCount > 0 && { color: '#ef4444' }]}>
-                {criticalCount > 0 ? `${criticalCount} BÁO ĐỘNG KHẨN` : 'Toàn bộ an toàn'}
+              <Text style={[styles.summaryStatus, { color: safety.status === 'danger' ? '#ef4444' : safety.status === 'warning' || safety.status === 'offline' ? '#d97706' : safety.status === 'safe' ? '#10b981' : '#64748b' }]}>
+                {safety.title}
               </Text>
             </View>
           </TouchableOpacity>
@@ -101,19 +117,17 @@ export default function DashboardScreen({ onSelectDevice, onOpenNotifications, o
             <Ionicons
               name="flame-outline"
               size={22}
-              color={latestGasLevel === 'DANGER' ? '#ef4444' : latestGasLevel === 'WARNING' ? '#f59e0b' : '#059669'}
+              color={gasSummaryColor}
             />
             <View style={styles.summaryTextGroup}>
-              <Text style={styles.summaryTitle}>Nồng độ Khí Gas</Text>
+              <Text style={styles.summaryTitle}>Trạng thái cảm biến gas</Text>
               <Text
                 style={[
                   styles.summaryStatus,
-                  {
-                    color: latestGasLevel === 'DANGER' ? '#ef4444' : latestGasLevel === 'WARNING' ? '#f59e0b' : '#059669'
-                  }
+                  { color: gasSummaryColor }
                 ]}
               >
-                {latestGasLevel === 'DANGER' ? 'NGUY HIỂM!' : latestGasLevel === 'WARNING' ? 'Cảnh báo' : 'Bình thường'}
+                {gasSummaryText}
               </Text>
             </View>
           </View>

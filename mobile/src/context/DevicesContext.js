@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   getMyDevicesApi,
   getLiveDevicesApi,
@@ -13,40 +13,45 @@ import { useAuth } from './AuthContext';
 const DevicesContext = createContext(null);
 
 export function DevicesProvider({ children }) {
-  const { isAuthenticated } = useAuth();
-  const [devices, setDevices] = useState([]);
-  const [liveData, setLiveData] = useState({});
-  const [loading, setLoading] = useState(false);
+  const { isAuthenticated, currentUser } = useAuth();
+  const userKey = isAuthenticated ? (currentUser?.id || currentUser?._id || '__authenticated__') : null;
+
+  const [store, setStore] = useState({ ownerKey: null, devices: [], liveData: {} });
   const [refreshing, setRefreshing] = useState(false);
 
-  // Nạp danh sách thiết bị thuộc quyền sở hữu/chia sẻ
+  const authGenRef = useRef(0);
+  const userKeyRef = useRef(userKey);
+
   const refreshDevices = useCallback(async () => {
-    if (!isAuthenticated) {
-      setDevices([]);
-      return;
-    }
+    const activeKey = userKeyRef.current;
+    if (!activeKey) return;
+    const gen = authGenRef.current;
     try {
       const res = await getMyDevicesApi();
+      if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
       console.log('[DevicesContext] my-devices response:', JSON.stringify(res));
       if (res.success && Array.isArray(res.data?.devices)) {
-        setDevices(res.data.devices);
+        setStore((prev) => ({
+          ownerKey: activeKey,
+          devices: res.data.devices,
+          liveData: prev.ownerKey === activeKey ? prev.liveData : {}
+        }));
       }
     } catch (err) {
       console.warn('Lỗi tải danh sách thiết bị:', err);
     }
-  }, [isAuthenticated]);
+  }, []);
 
-  // Nạp trạng thái telemetry tức thời từ Gateway
   const refreshLiveData = useCallback(async () => {
-    if (!isAuthenticated) {
-      setLiveData({});
-      return;
-    }
+    const activeKey = userKeyRef.current;
+    if (!activeKey) return;
+    const gen = authGenRef.current;
     try {
       const res = await getLiveDevicesApi();
+      if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
       if (res.success && Array.isArray(res.data?.devices)) {
         const map = {};
-        res.data.devices.forEach(d => {
+        res.data.devices.forEach((d) => {
           map[d.id] = {
             brokerConnected: d.brokerConnected,
             fresh: d.fresh,
@@ -54,38 +59,61 @@ export function DevicesProvider({ children }) {
             data: d.data || {}
           };
         });
-        setLiveData(map);
+        setStore((prev) => ({
+          ownerKey: activeKey,
+          devices: prev.ownerKey === activeKey ? prev.devices : [],
+          liveData: map
+        }));
       }
     } catch (err) {
       console.warn('Lỗi tải telemetry:', err);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   const reloadAll = useCallback(async () => {
+    if (!userKeyRef.current) return;
     setRefreshing(true);
-    await Promise.all([refreshDevices(), refreshLiveData()]);
-    setRefreshing(false);
+    try {
+      await Promise.all([refreshDevices(), refreshLiveData()]);
+    } finally {
+      setRefreshing(false);
+    }
   }, [refreshDevices, refreshLiveData]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      setLoading(true);
-      reloadAll().finally(() => setLoading(false));
+    authGenRef.current += 1;
+    userKeyRef.current = userKey;
 
-      // Cập nhật telemetry liên tục mỗi 3 giây và thiết bị mỗi 5 giây
-      const liveInterval = setInterval(refreshLiveData, 3000);
-      const devInterval = setInterval(refreshDevices, 5000);
+    if (!userKey) {
       return () => {
-        clearInterval(liveInterval);
-        clearInterval(devInterval);
+        authGenRef.current += 1;
       };
-    } else {
-      setDevices([]);
-      setLiveData({});
     }
-  }, [isAuthenticated, reloadAll, refreshLiveData]);
 
-  // Điều khiển Smart Plug Relay
+    let isMounted = true;
+    const gen = authGenRef.current;
+
+    async function initLoad() {
+      setRefreshing(true);
+      await Promise.all([refreshDevices(), refreshLiveData()]);
+      if (isMounted && gen === authGenRef.current) {
+        setRefreshing(false);
+      }
+    }
+    initLoad();
+
+    const liveInterval = setInterval(refreshLiveData, 3000);
+    const devInterval = setInterval(refreshDevices, 5000);
+    return () => {
+      isMounted = false;
+      authGenRef.current += 1;
+      clearInterval(liveInterval);
+      clearInterval(devInterval);
+      setRefreshing(false);
+      setStore({ ownerKey: null, devices: [], liveData: {} });
+    };
+  }, [userKey, refreshDevices, refreshLiveData]);
+
   const togglePlug = async (state) => {
     const res = await togglePlugRelayApi(state);
     if (res.success) {
@@ -94,7 +122,6 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
-  // Reset Quá tải Smart Plug
   const resetPlugOverload = async () => {
     const res = await resetPlugOverloadApi();
     if (res.success) {
@@ -103,7 +130,6 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
-  // Ghép nối thiết bị mới
   const claimDevice = async ({ code, pairingSecret }) => {
     const res = await claimDeviceApi({ code, pairingSecret });
     if (res.success) {
@@ -112,7 +138,6 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
-  // Đổi tên gợi nhớ
   const updateDeviceName = async (deviceId, customName) => {
     const res = await updateDeviceApi(deviceId, { customName });
     if (res.success) {
@@ -121,7 +146,6 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
-  // Gỡ thiết bị khỏi tài khoản
   const unclaimDevice = async (deviceId) => {
     const res = await unclaimDeviceApi(deviceId);
     if (res.success) {
@@ -130,13 +154,17 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
+  const isScopedToCurrentUser = Boolean(userKey && store.ownerKey === userKey);
+  const scopedDevices = isScopedToCurrentUser ? store.devices : [];
+  const scopedLiveData = isScopedToCurrentUser ? store.liveData : {};
+
   return (
     <DevicesContext.Provider
       value={{
-        devices,
-        liveData,
-        loading,
-        refreshing,
+        devices: scopedDevices,
+        liveData: scopedLiveData,
+        loading: Boolean(userKey) && refreshing && scopedDevices.length === 0,
+        refreshing: Boolean(userKey) && refreshing,
         reloadAll,
         togglePlug,
         resetPlugOverload,

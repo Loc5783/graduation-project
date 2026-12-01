@@ -55,14 +55,14 @@ describe('Smart Plug OwnerArea - Chế độ chỉ xem & Khóa điều khiển a
     });
 
     expect(container.querySelector('.owner-area-container')).not.toBeNull();
-    expect(container.textContent).toContain('Ổ cắm thông minh');
+    expect(container.textContent).toContain('Hẹn giờ thiết bị thông minh');
     expect(container.textContent).toContain('Đèn LED');
     expect(container.textContent).toContain('Quạt làm mát');
     expect(container.textContent).toContain('Hẹn giờ tắt thiết bị');
 
-    // Hiển thị cảnh báo khóa kênh công khai cho mọi runtime
+    // Điều khiển vẫn bị khóa khi chỉ đọc telemetry nội bộ.
     expect(container.textContent).toContain('Chế độ chỉ xem');
-    expect(container.textContent).toContain('toàn bộ tính năng điều khiển công tắc, quạt và hẹn giờ đã được khóa');
+    expect(container.textContent).toContain('Các nút điều khiển và hẹn giờ vẫn bị khóa');
   });
 
   it('2. Toàn bộ các nút điều khiển Smart Plug đều bị disable để bảo vệ thiết bị', async () => {
@@ -191,22 +191,22 @@ describe('Smart Plug OwnerArea - Chế độ chỉ xem & Khóa điều khiển a
     expect(resetSpy).not.toHaveBeenCalled();
   });
 
-  it('6. Bản tin MQTT công khai giả mạo: Nhận telemetry từ broker công khai không được khẳng định ESP32 thật online, hiển thị cảnh báo chưa xác thực', async () => {
+  it('6. Dữ liệu ổ cắm nội bộ không được khẳng định rơ-le phần cứng đã chạy', async () => {
     vi.spyOn(smartPlugService, 'getSmartPlugState').mockResolvedValue({
       success: true,
       data: { state: { relayState: 'OFF', isOverloaded: false } }
     });
 
-    // Mock useSmartPlugMQTT hook giả lập nhận gói tin từ broker EMQX công khai
+    // Mock bản tin mới từ API nội bộ.
     vi.spyOn(mqttHookModule, 'useSmartPlugMQTT').mockReturnValue({
       isMqttConnected: true,
-      isDeviceOnline: true, // Bản tin nhận được trên public topic
+      isDeviceOnline: true,
       relayState: true,
       fanState: false,
       isAutoMode: true,
       isPublicPublishLocked: true,
-      hasPublicTelemetry: true,
-      isPublicSourceUnauthenticated: true,
+      hasPublicTelemetry: false,
+      isPublicSourceUnauthenticated: false,
       isPhysicalHardwareVerified: false,
       publishRelayCommand: vi.fn(),
       publishFanCommand: vi.fn(),
@@ -229,15 +229,14 @@ describe('Smart Plug OwnerArea - Chế độ chỉ xem & Khóa điều khiển a
     expect(container.textContent).not.toContain('Thiết bị ESP32: Trực tuyến');
     expect(container.textContent).not.toContain('ESP32: Online');
 
-    // 2. Nhãn hiển thị trung thực: nguồn MQTT công khai có tín hiệu nhưng chưa xác thực nguồn
+    // 2. Nhãn hiển thị trung thực: có bản tin mới từ Gateway nội bộ.
     const statusPill = container.querySelector('[data-testid="smart-plug-telemetry-status"]');
     expect(statusPill).not.toBeNull();
-    expect(statusPill.textContent).toContain('Nguồn MQTT công khai: Có tín hiệu (Chưa xác thực nguồn)');
+    expect(statusPill.textContent).toContain('Thiết bị: Có dữ liệu mới');
 
-    // 3. Hiển thị cảnh báo tính xác thực
-    expect(container.textContent).toContain('Cảnh báo tính xác thực');
-    expect(container.textContent).toContain('Bản tin nhận từ broker MQTT công khai không có chữ ký số hay danh tính thiết bị, có thể bị giả mạo');
-    expect(container.textContent).toContain('Giao diện KHÔNG khẳng định phần cứng ESP32 thật đang trực tuyến');
+    // 3. Không khẳng định tải điện hoặc quạt đã chạy thật.
+    expect(container.textContent).toContain('Gateway MQTT nội bộ');
+    expect(container.textContent).toContain('chưa có cảm biến xác nhận tải điện hoặc quạt đã chạy thực tế');
 
     // 4. Các nút điều khiển vẫn phải bị khóa an toàn
     const powerBtn = container.querySelector('button.apple-power-btn');

@@ -96,7 +96,7 @@ function IconClose() {
 
 const i18n = {
   vi: {
-    title: 'Ổ cắm thông minh',
+    title: 'Hẹn giờ thiết bị thông minh',
     ledTitle: 'Đèn LED',
     fanTitle: 'Quạt làm mát',
     statusOn: 'Đang bật',
@@ -112,10 +112,10 @@ const i18n = {
     // Đo điện & Relay
     metricPower: 'Trạng thái kênh Relay (Phần mềm)',
     powerNotice: 'Chỉ hiển thị trạng thái lệnh relay phần mềm lưu trên máy chủ (chế độ chỉ xem); phần cứng chưa có kênh điều khiển nội bộ có xác thực và không có cảm biến đo điện thật.',
-    brokerNotice: 'Giới hạn hạ tầng: Smart Plug kết nối nhận tin (Subscribe) từ broker MQTT công khai (EMQX Cloud WSS 8084) không có xác thực danh tính. Hệ thống chưa tích hợp broker Mosquitto nội bộ có ACL/mTLS.',
-    authenticityWarning: 'Cảnh báo tính xác thực: Bản tin nhận từ broker MQTT công khai không có chữ ký số hay danh tính thiết bị, có thể bị giả mạo bởi bên thứ ba. Giao diện KHÔNG khẳng định phần cứng ESP32 thật đang trực tuyến hay trạng thái relay thực tế.',
-    mqttPublicSignalActive: 'Nguồn MQTT công khai: Có tín hiệu (Chưa xác thực nguồn)',
-    mqttPublicSignalInactive: 'Nguồn MQTT công khai: Không có tín hiệu',
+    brokerNotice: 'Dữ liệu được đọc qua backend có xác thực và Gateway MQTT nội bộ. Chỉ bản tin mới trong 15 giây được coi là trực tuyến.',
+    authenticityWarning: 'Trạng thái rơ-le là dữ liệu phần mềm; chưa có cảm biến xác nhận tải điện hoặc quạt đã chạy thực tế.',
+    mqttPublicSignalActive: 'Thiết bị: Có dữ liệu mới',
+    mqttPublicSignalInactive: 'Thiết bị: Chưa có dữ liệu mới',
     ledHint: 'Trạng thái lệnh relay phần mềm (chưa chứng minh bóng đèn sáng thực tế)',
     fanHint: 'Trạng thái lệnh relay phần mềm (chưa chứng minh quạt quay thực tế)',
     // Hẹn giờ kiểu iPhone
@@ -129,10 +129,10 @@ const i18n = {
     btnCancelTimer: 'Hủy hẹn giờ',
     timerActivePrefix: 'Tự động tắt',
     quickPresets: 'Chọn nhanh:',
-    publicPublishLockedNotice: 'Chế độ chỉ xem: Kênh điều khiển nội bộ an toàn chưa được tích hợp. Để bảo đảm an toàn thiết bị, toàn bộ tính năng điều khiển công tắc, quạt và hẹn giờ đã được khóa cho đến khi hoàn thiện hạ tầng bảo mật.'
+    publicPublishLockedNotice: 'Chế độ chỉ xem: Kênh điều khiển nội bộ an toàn chưa được tích hợp. Các nút điều khiển và hẹn giờ vẫn bị khóa.'
   },
   en: {
-    title: 'Smart Plug',
+    title: 'Smart Device Timer',
     ledTitle: 'LED Light',
     fanTitle: 'Cooling Fan',
     statusOn: 'ON',
@@ -147,10 +147,10 @@ const i18n = {
     btnAuto: 'Auto',
     metricPower: 'Relay Channel State (Software)',
     powerNotice: 'Displays server software relay state only (read-only mode); authenticated internal control channel is not yet integrated and hardware lacks physical power sensors.',
-    brokerNotice: 'Infrastructure limitation: Smart Plug receives telemetry (Subscribe) from an unauthenticated public MQTT broker (EMQX Cloud WSS 8084). Internal Mosquitto broker with ACL/mTLS is not yet integrated.',
-    authenticityWarning: 'Authenticity warning: Telemetry received from public MQTT broker lacks device cryptographic identity and can be spoofed. The UI DOES NOT assert that real physical ESP32 hardware is online or that physical relays are actuated.',
-    mqttPublicSignalActive: 'Public MQTT: Signal detected (Unverified source)',
-    mqttPublicSignalInactive: 'Public MQTT: No signal',
+    brokerNotice: 'Data is read through the authenticated backend and local MQTT Gateway. Only readings newer than 15 seconds count as live.',
+    authenticityWarning: 'Relay state is software data; no sensor confirms electrical load or that the fan is physically running.',
+    mqttPublicSignalActive: 'Device: Fresh reading',
+    mqttPublicSignalInactive: 'Device: No fresh reading',
     ledHint: 'Software relay state (does not confirm physical bulb illumination)',
     fanHint: 'Software relay state (does not confirm physical fan rotation)',
     timerTitle: 'Device Auto-Off Timer',
@@ -163,7 +163,7 @@ const i18n = {
     btnCancelTimer: 'Cancel Timer',
     timerActivePrefix: 'Auto-off for',
     quickPresets: 'Quick presets:',
-    publicPublishLockedNotice: 'Read-only mode: Secure internal control channel is not yet integrated. For hardware safety, all controls (relays, fan, auto mode, timer) are locked until authenticated infrastructure is complete.'
+    publicPublishLockedNotice: 'Read-only mode: Secure local control is not yet integrated. Controls and timers remain locked.'
   }
 };
 
@@ -219,7 +219,7 @@ export default function SmartPlugOwnerArea() {
   const [isOverloaded, setIsOverloaded] = useState(false);
   const [notice, setNotice] = useState(null);
 
-  // Kết nối MQTT thời gian thực với phần cứng ESP32 qua EMQX (chế độ chỉ xem)
+  // Đọc telemetry từ backend có xác thực; không kết nối broker công khai trong browser.
   const {
     isMqttConnected,
     isDeviceOnline,
@@ -377,7 +377,7 @@ export default function SmartPlugOwnerArea() {
   return (
     <div className="owner-area-container apple-smart-plug" data-module="smart-plug" data-owner="nhatanh">
       {/* Thẻ ẩn trợ năng & phục vụ kiểm thử hệ thống phân quyền */}
-      <span style={{ display: 'none' }}>Ổ cắm thông minh</span>
+      <span style={{ display: 'none' }}>Hẹn giờ thiết bị thông minh</span>
       <span style={{ display: 'none' }}>Khu vực phát triển: Nhật Anh</span>
 
       {/* ====================================================================
@@ -566,7 +566,7 @@ export default function SmartPlugOwnerArea() {
         }
 
         .apple-device-pill.off {
-          color: #64748b;
+          color: #cbd5e1;
           background: rgba(255, 255, 255, 0.05);
         }
 
@@ -1076,12 +1076,12 @@ export default function SmartPlugOwnerArea() {
         }
       `}</style>
 
-      {/* Thanh thông tin kết nối Broker EMQX & Trạng thái thiết bị */}
+      {/* Trạng thái broker nội bộ và bản tin thiết bị */}
       <div className="apple-connection-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', padding: '0.65rem 0.95rem', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)', fontSize: '0.78rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.25rem 0.65rem', borderRadius: '9999px', background: isMqttConnected ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', color: isMqttConnected ? '#10b981' : '#f59e0b', fontWeight: 600 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
-            {isMqttConnected ? (isVi ? 'Broker EMQX (Công khai): Đã kết nối' : 'Public EMQX: Connected') : (isVi ? 'Broker EMQX (Công khai): Đang kết nối...' : 'Public EMQX: Connecting...')}
+            {isMqttConnected ? (isVi ? 'Gateway MQTT nội bộ: Đã kết nối' : 'Local MQTT Gateway: Connected') : (isVi ? 'Gateway MQTT nội bộ: Chưa kết nối' : 'Local MQTT Gateway: Disconnected')}
           </span>
           <span
             data-testid="smart-plug-telemetry-status"

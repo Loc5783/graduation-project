@@ -37,8 +37,10 @@ export function createAccountRouter(options = {}) {
   router.get('/sessions', authMiddleware, listSessions);
   router.get('/activity', authMiddleware, async (req, res, next) => {
     try {
-      const rows = await ActivityLog.find({ actorId: req.user._id, action: { $in: ['REGISTER', 'LOGIN_SUCCESS', 'LOGIN_FAILED'] } })
-        .sort({ createdAt: -1, _id: -1 }).limit(50).lean();
+      const rows = await ActivityLog.find({
+        $or: [{ actorId: req.user._id }, { ownerId: req.user._id }]
+      })
+        .sort({ createdAt: -1, _id: -1 }).limit(100).lean();
       res.set('Cache-Control', 'no-store, private');
       return res.json({ success: true, data: { items: rows.map(publicActivity) } });
     } catch (error) { return next(error); }

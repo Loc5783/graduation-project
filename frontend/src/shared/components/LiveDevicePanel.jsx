@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useLiveDevices } from '../../context/LiveDeviceContext.jsx';
+import AlertGuidanceModal from './AlertGuidanceModal.jsx';
 import './LiveDevicePanel.css';
 
 const NAMES = {
@@ -34,6 +36,7 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
   const { lang } = useLanguage();
   const en = lang === 'en';
   const { devices, loading, error } = useLiveDevices();
+  const [guidanceTarget, setGuidanceTarget] = useState(null);
 
   // Xác định danh sách ID thiết bị được phép hiển thị:
   // 1. Nếu có deviceId cụ thể: dùng [deviceId]
@@ -72,7 +75,23 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
         {id === 'environment-sensor' && <small>{word('Gas là giá trị ADC, chưa phải ppm đã hiệu chuẩn.', 'Gas is an ADC reading, not calibrated ppm.')}</small>}
         {id === 'smart-door-lock' && <small>{word('Lệnh servo không xác nhận chốt khóa đã chuyển động thực tế.', 'Servo commands do not confirm physical bolt movement.')}</small>}
         {id === 'smart-plug' && <small>{word('Trạng thái rơ-le không xác nhận tải hoặc thiết bị đang chạy thực tế.', 'Relay status does not confirm physical load or running appliance.')}</small>}
+        <div className="live-card-actions">
+          <button
+            type="button"
+            className="btn-live-guidance"
+            onClick={() => setGuidanceTarget({ id, data: device?.data })}
+          >
+            💡 {word('Tôi cần làm gì?', 'What should I do?')}
+          </button>
+        </div>
       </article>;
     })}</div>
+    {guidanceTarget && (
+      <AlertGuidanceModal
+        alertType={guidanceTarget.id}
+        deviceId={guidanceTarget.id}
+        onClose={() => setGuidanceTarget(null)}
+      />
+    )}
   </section>;
 }

@@ -1,0 +1,312 @@
+/* MaintenanceLogPanel.css - Tích hợp hệ thống màu Dark / Light / High Contrast */
+.maintenance-panel {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 18px 22px;
+  margin-top: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.maintenance-panel:hover {
+  border-color: var(--color-border-hover);
+}
+
+.maintenance-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.maintenance-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.maintenance-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.maintenance-table-container {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.maintenance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.maintenance-table th {
+  background: var(--color-bg-subtle);
+  border-bottom: 2px solid var(--color-border);
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 700;
+  color: var(--color-text-main);
+  white-space: nowrap;
+}
+
+.maintenance-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+  color: var(--color-text-main);
+}
+
+.row-in-progress {
+  background: var(--color-warning-bg);
+}
+
+.tech-email {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+}
+
+.issue-text {
+  color: var(--color-text-main);
+  line-height: 1.4;
+}
+
+.resolution-notes-tag {
+  display: block;
+  font-size: 11px;
+  color: var(--color-primary);
+  margin-top: 4px;
+}
+
+.time-col {
+  white-space: nowrap;
+}
+
+.time-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+}
+
+.status-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+.status-scheduled {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+}
+
+.status-in_progress {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+}
+
+.status-completed {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border-color: var(--color-success-border);
+}
+
+.status-cancelled {
+  background: var(--color-bg-page);
+  color: var(--color-text-subtle);
+  border-color: var(--color-border);
+}
+
+.resolved-tag-good {
+  display: block;
+  font-size: 11px;
+  color: var(--color-success);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.resolved-tag-bad {
+  display: block;
+  font-size: 11px;
+  color: var(--color-danger);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.owner-actions-wrap {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.resolve-btns-group {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-xs {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-danger-link {
+  background: none;
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-danger-link:hover {
+  background: var(--color-danger-bg);
+}
+
+.maintenance-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.maintenance-error {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+/* Modal tạo phiếu */
+.maintenance-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 16px;
+}
+
+.maintenance-modal {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 85vh;
+  box-shadow: var(--shadow-xl);
+  overflow-y: auto;
+  color: var(--color-text-main);
+}
+
+.maintenance-modal .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.maintenance-modal .modal-header h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text-main);
+}
+
+.maintenance-modal .modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-main);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.privacy-safety-note {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  background: var(--color-bg-subtle);
+  border-radius: 6px;
+  border-left: 3px solid var(--color-primary);
+}
+
+.form-error-banner {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.maintenance-modal .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 480px) {
+  .maintenance-panel {
+    padding: 14px 16px;
+  }
+}

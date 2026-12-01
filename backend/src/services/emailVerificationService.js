@@ -21,8 +21,12 @@ export function hashVerificationCode(userId, code) {
   return crypto.createHmac('sha256', key).update(`${userId}:${code}`).digest('hex');
 }
 
-export async function issueVerificationCode(user, now = new Date()) {
-  if (!isEmailConfigured()) throw new Error('EMAIL_NOT_CONFIGURED');
+export async function issueVerificationCode(
+  user,
+  now = new Date(),
+  { emailAdapter = { sendEmail, isConfigured: isEmailConfigured } } = {}
+) {
+  if (!emailAdapter.isConfigured()) throw new Error('EMAIL_NOT_CONFIGURED');
   const code = generateVerificationCode();
   const challengeHash = hashVerificationCode(user._id, code);
   const claimed = await User.findOneAndUpdate({
@@ -41,7 +45,7 @@ export async function issueVerificationCode(user, now = new Date()) {
   } }, { returnDocument: 'after' });
   if (!claimed) return false;
   try {
-    await sendEmail({
+    await emailAdapter.sendEmail({
       to: user.email,
       subject: 'Mã xác minh Smart Home Privacy',
       text: `Mã xác minh tài khoản của bạn: ${code}\nMã có hiệu lực trong 10 phút. Nếu bạn không đăng ký, hãy bỏ qua email này.`

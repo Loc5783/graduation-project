@@ -12,7 +12,7 @@ export function createDeviceHistoryRouter({ auth = requireAuth, deviceAccessServ
       const { deviceId } = req.params;
       if (!Object.hasOwn(LIVE_DEVICE_FIELDS, deviceId)) return res.status(404).json({ success: false, code: 'DEVICE_NOT_FOUND' });
       const access = req.user?._id
-        ? await deviceAccessService.getDeviceAccess(req.user._id, deviceId)
+        ? await deviceAccessService.getDeviceAccess(req.user._id, deviceId, 'history')
         : { canView: process.env.NODE_ENV === 'test' && !req.user ? true : false, device: null };
       if (!access.canView) {
         if (req.user?._id) await recordDeniedDeviceRead({ device: access.device, actorId: req.user._id, source: 'history' });

@@ -1,7 +1,6 @@
 import { useState, useId } from 'react';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import { useLanguage } from '../../context/LanguageContext.jsx';
-import AppearancePreview from './AppearancePreview.jsx';
 
 // Danh sách các múi giờ phổ biến
 const POPULAR_TIMEZONES = [
@@ -79,7 +78,6 @@ export default function AppearanceSettings() {
       )}
 
       <div className="appearance-layout-grid">
-        {/* Cột trái: Các biểu mẫu cài đặt */}
         <div className="appearance-controls-column">
           <div className="settings-card appearance-main-card">
             {/* Nhóm A: Hiển thị (Display) */}
@@ -342,11 +340,6 @@ export default function AppearanceSettings() {
               </div>
             </section>
           </div>
-        </div>
-
-        {/* Cột phải: Khung xem trước trực tiếp */}
-        <div className="appearance-preview-column">
-          <AppearancePreview />
         </div>
       </div>
     </div>

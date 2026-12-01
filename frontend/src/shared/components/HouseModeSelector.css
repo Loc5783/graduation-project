@@ -1,0 +1,309 @@
+/* HouseModeSelector.css - Tích hợp hệ thống màu Dark / Light / High Contrast */
+.house-mode-selector-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px 18px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.house-mode-selector-card:hover {
+  border-color: var(--color-border-hover);
+}
+
+.mode-selector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.mode-label-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.mode-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.mode-impact-desc {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.btn-why-alert {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-why-alert:hover {
+  color: var(--color-text-main);
+  border-color: var(--color-border-hover);
+  background: var(--color-bg-surface);
+}
+
+.mode-buttons-row {
+  display: flex;
+  gap: 10px;
+}
+
+.mode-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-bg-subtle);
+  border: 1.5px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all var(--transition-fast), transform var(--transition-fast);
+  color: var(--color-text-main);
+}
+
+.mode-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-bg-surface);
+  transform: translateY(-1px);
+}
+
+.mode-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.mode-btn-icon,
+.active-dot,
+.inline-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+.active-dot {
+  animation: shpPopIn 0.2s ease-out both;
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.mode-btn-active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.mode-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mode-btn-icon {
+  font-size: 16px;
+}
+
+.mode-btn-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.active-dot {
+  font-size: 12px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.viewer-mode-notice {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+.mode-error-banner {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.house-mode-skeleton {
+  padding: 14px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* Modal giải thích */
+.house-mode-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 16px;
+}
+
+.house-mode-modal-backdrop {
+  animation: shpFadeIn 0.18s ease-out both;
+}
+
+.house-mode-modal {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 85vh;
+  box-shadow: var(--shadow-xl);
+  overflow-y: auto;
+  color: var(--color-text-main);
+  animation: shpModalIn 0.2s ease-out both;
+}
+
+.house-mode-modal .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.house-mode-modal .modal-header h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text-main);
+}
+
+.house-mode-modal .modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.current-explanation-highlight {
+  background: var(--color-bg-subtle);
+  border-left: 3px solid var(--color-primary);
+  padding: 8px 12px;
+  border-radius: 4px;
+  color: var(--color-text-main);
+  font-weight: 500;
+}
+
+.rule-explain-item {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.rule-explain-item strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-text-main);
+}
+
+.rule-explain-item p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rule-highlight-safety {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--color-danger);
+}
+
+.rule-highlight-safety strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-danger);
+}
+
+.rule-highlight-safety p {
+  margin: 0;
+  color: var(--color-text-main);
+}
+
+.house-mode-modal .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+@keyframes shpPopIn {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shpFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shpModalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-btn,
+  .active-dot,
+  .house-mode-modal-backdrop,
+  .house-mode-modal {
+    animation: none !important;
+    transition: none !important;
+  }
+  .mode-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .mode-selector-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .btn-why-alert {
+    align-self: flex-start;
+  }
+  .mode-buttons-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mode-btn {
+    justify-content: flex-start;
+    padding: 8px 12px;
+  }
+}

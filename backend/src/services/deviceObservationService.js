@@ -1,9 +1,12 @@
 import DeviceObservation from '../models/DeviceObservation.js';
-import { normalizeLiveDevices } from '../routes/liveDeviceRoutes.js';
 import User from '../models/User.js';
 import RegisteredDevice from '../models/RegisteredDevice.js';
 import { dispatchNotification } from './notificationService.js';
 import { readingBelongsToCurrentTenure } from './deviceTenure.js';
+import { normalizeAlertLevel } from '../utils/alertLevelNormalizer.js';
+import { evaluateAlertPriorityByHouseMode } from './houseModeService.js';
+import { raiseIncident, resolveIncident } from './alertIncidentManager.js';
+import { fetchGatewayDevices } from '../adapters/iotGatewayAdapter.js';
 
 const DEVICE_HISTORY_DAYS = 30;
 const DAY_MS = 86400000;
@@ -11,8 +14,9 @@ const DAY_MS = 86400000;
 function alertKind(item) {
   if (!item.fresh || !item.data) return null;
   if (item.id === 'environment-sensor') {
-    if (item.data.alertLevel === 3) return 'GAS_DANGER';
-    if (item.data.alertLevel === 2) return 'GAS_WARNING';
+    const gas = normalizeAlertLevel(item.data);
+    if (gas.level === 3) return 'GAS_DANGER';
+    if (gas.level === 2) return 'GAS_WARNING';
   }
   if (item.id === 'window-sensor' && item.data.alarm === true) return 'WINDOW_ALARM';
   if (item.id === 'smart-door-lock') {
@@ -24,6 +28,56 @@ function alertKind(item) {
   return null;
 }
 
+export function getAlertDetails(item, kind) {
+  if (kind === 'GAS_DANGER') {
+    return {
+      severity: 'critical',
+      title: 'RÒ RỈ KHÍ GAS NGUY HIỂM',
+      message: `Cảm biến ${item.id} phát hiện nồng độ khí gas vượt ngưỡng nguy hiểm (ADC thô: ${item.data?.gasRaw ?? item.data?.gas_adc ?? 'Cao'}). Sơ tán ngay và không bật/tắt thiết bị điện!`
+    };
+  }
+  if (kind === 'GAS_WARNING') {
+    return {
+      severity: 'warning',
+      title: 'CẢNH BÁO NỒNG ĐỘ KHÍ GAS TĂNG',
+      message: `Cảm biến ${item.id} ghi nhận nồng độ gas tăng (ADC thô: ${item.data?.gasRaw ?? item.data?.gas_adc ?? 'Chú ý'}). Kiểm tra khu vực an toàn.`
+    };
+  }
+  if (kind === 'FORCED_OPEN') {
+    return {
+      severity: 'critical',
+      title: 'CẢNH BÁO ĐỘT NHẬP: CỬA BỊ CẠY',
+      message: `Khóa cửa thông minh ${item.id} phát hiện cửa bị cạy mở cưỡng bức!`
+    };
+  }
+  if (kind === 'TAMPER') {
+    return {
+      severity: 'critical',
+      title: 'CẢNH BÁO PHÁ HOẠI THIẾT BỊ',
+      message: `Thiết bị ${item.id} phát hiện hành vi cạy phá hoặc tác động lực vật lý bất thường.`
+    };
+  }
+  if (kind === 'WINDOW_ALARM') {
+    return {
+      severity: 'warning',
+      title: 'CẢNH BÁO CỬA SỔ MỞ BẤT THƯỜNG',
+      message: `Cảm biến cửa sổ ${item.id} đang phát tín hiệu cảnh báo.`
+    };
+  }
+  if (kind === 'DOOR_ALARM' || kind === 'HELD_OPEN') {
+    return {
+      severity: 'warning',
+      title: 'CẢNH BÁO CỬA MỞ QUÁ LÂU',
+      message: `Khóa cửa ${item.id} cảnh báo cửa đang bị mở hoặc không thể khóa.`
+    };
+  }
+  return {
+    severity: 'warning',
+    title: `Cảnh báo thiết bị ${item.id}`,
+    message: `Thiết bị ${item.id} phát sinh cảnh báo loại ${kind}.`
+  };
+}
+
 async function notifyResponsibleUsers(item, eventCode, kind, observedAt) {
   const reg = await RegisteredDevice.findOne({ deviceId: item.id }).select('ownerUserId viewerUserIds').lean();
   if (!reg) return;
@@ -31,12 +85,21 @@ async function notifyResponsibleUsers(item, eventCode, kind, observedAt) {
   if (!userIds.length) return;
   const recipients = await User.find({ _id: { $in: userIds } }).select('_id settings');
   const eventType = eventCode === 'DEVICE_DISCONNECTED' ? 'deviceDisconnected' : 'unusualAccess';
-  const severity = kind === 'GAS_DANGER' || kind === 'FORCED_OPEN' ? 'urgent' : 'warning';
+  const baseSeverity = kind === 'GAS_DANGER' || kind === 'FORCED_OPEN' || kind === 'TAMPER' ? 'urgent' : 'warning';
   for (const user of recipients) {
-    await dispatchNotification({ user, eventCode, type: eventType, severity,
-      eventParams: { deviceId: item.id, alertKind: kind },
+    const modeEval = await evaluateAlertPriorityByHouseMode(user._id, kind, baseSeverity);
+    if (!modeEval.shouldAlert) {
+      continue;
+    }
+    await dispatchNotification({
+      user,
+      eventCode,
+      type: eventType,
+      severity: modeEval.severity,
+      eventParams: { deviceId: item.id, alertKind: kind, houseModeReason: modeEval.reason },
       dedupKey: `device:${item.id}:${eventCode}:${kind}:${observedAt.getTime()}`,
-      now: observedAt });
+      now: observedAt
+    });
   }
 }
 
@@ -47,13 +110,7 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
     if (busy) return false;
     busy = true;
     try {
-      const response = await fetchImpl(new URL('/api/devices', gatewayUrl), {
-        signal: AbortSignal.timeout(3500), redirect: 'error', headers: { Accept: 'application/json' }
-      });
-      if (!response.ok) return false;
-      const text = await response.text();
-      if (text.length > 128000) return false;
-      const devices = normalizeLiveDevices(JSON.parse(text));
+      const devices = await fetchGatewayDevices({ fetchImpl, gatewayUrl });
       const observedAt = now();
       for (const item of devices) {
         const reg = await RegisteredDevice.findOne({ deviceId: item.id }).select('ownerUserId viewerUserIds ownershipEpoch collectionEnabled claimedAt').lean();
@@ -72,22 +129,79 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
           fresh: item.fresh, brokerConnected: item.brokerConnected, data: item.data,
           ownershipEpoch: reg?.ownershipEpoch ?? null });
         const signal = alertKind(item);
-        lastWritten.set(item.id, { fingerprint, at: observedAt.getTime(), fresh: item.fresh, signal });
+        const epochChanged = prior && prior.epoch !== undefined && prior.epoch !== reg?.ownershipEpoch;
+        lastWritten.set(item.id, { fingerprint, at: observedAt.getTime(), fresh: item.fresh, signal, epoch: reg?.ownershipEpoch });
+
+        // A. Chuyển trạng thái: Thiết bị mất kết nối (OFFLINE)
         if (prior?.fresh && !item.fresh) {
           await notifyResponsibleUsers(item, 'DEVICE_DISCONNECTED', 'OFFLINE', observedAt);
-        } else if (signal && (!prior || prior.signal !== signal)) {
+          await raiseIncident({
+            deviceId: item.id,
+            type: 'DEVICE_OFFLINE',
+            severity: 'warning',
+            title: `Thiết bị ${item.id} mất kết nối`,
+            message: `Thiết bị ${item.id} đã ngắt kết nối hoặc không gửi tín hiệu đo lường.`,
+            messageCode: 'DEVICE_OFFLINE',
+            now: observedAt,
+            fetchImpl
+          }).catch(err => console.warn('[Observer Incident] Lỗi raiseIncident offline:', err?.message));
+        } else if (prior && !prior.fresh && item.fresh) {
+          // B. Thiết bị kết nối lại (ONLINE) -> Giải quyết sự cố OFFLINE
+          await resolveIncident({
+            deviceId: item.id,
+            type: 'DEVICE_OFFLINE',
+            resolveTitle: `Thiết bị ${item.id} đã kết nối lại`,
+            resolveMessage: `Thiết bị ${item.id} đã trực tuyến trở lại và tiếp tục truyền dữ liệu an toàn.`,
+            now: observedAt,
+            fetchImpl
+          }).catch(err => console.warn('[Observer Incident] Lỗi resolveIncident offline:', err?.message));
+        }
+
+        // C. Chuyển trạng thái: Cảnh báo cảm biến mới hoặc thay đổi mức độ (Gas, Cửa, v.v.)
+        if (signal && (!prior || prior.signal !== signal || epochChanged)) {
+          const details = getAlertDetails(item, signal);
           await notifyResponsibleUsers(item, 'DEVICE_ALERT', signal, observedAt);
+          await raiseIncident({
+            deviceId: item.id,
+            type: signal,
+            severity: details.severity,
+            title: details.title,
+            message: details.message,
+            messageCode: signal,
+            metadata: item.data,
+            now: observedAt,
+            fetchImpl
+          }).catch(err => console.warn('[Observer Incident] Lỗi raiseIncident signal:', err?.message));
+        } else if (prior?.signal && !signal && item.fresh) {
+          // D. Dữ liệu trở lại bình thường an toàn -> Giải quyết sự cố
+          await resolveIncident({
+            deviceId: item.id,
+            type: prior.signal,
+            resolveTitle: `Sự cố ${prior.signal} tại ${item.id} đã kết thúc`,
+            resolveMessage: `Dữ liệu cảm biến tại thiết bị ${item.id} đã trở lại mức bình thường an toàn.`,
+            now: observedAt,
+            fetchImpl
+          }).catch(err => console.warn('[Observer Incident] Lỗi resolveIncident signal:', err?.message));
         }
       }
       return true;
     } catch { return false; }
     finally { busy = false; }
   }
+
+  let activeTimer = null;
   function start(intervalMs = 5000) {
-    const timer = setInterval(() => { void poll(); }, intervalMs);
-    timer.unref?.();
+    if (activeTimer) clearInterval(activeTimer);
+    activeTimer = setInterval(() => { void poll(); }, intervalMs);
+    activeTimer.unref?.();
     void poll();
-    return () => clearInterval(timer);
+    return () => stop();
   }
-  return { poll, start };
+  function stop() {
+    if (activeTimer) {
+      clearInterval(activeTimer);
+      activeTimer = null;
+    }
+  }
+  return { poll, start, stop };
 }

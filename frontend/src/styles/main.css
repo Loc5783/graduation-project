@@ -39,6 +39,11 @@
   --color-info: #06b6d4;
   --color-info-bg: rgba(6, 182, 212, 0.12);
   --color-info-border: rgba(6, 182, 212, 0.3);
+  --status-success-text: #34d399;
+  --status-warning-text: #fbbf24;
+  --status-danger-text: #f87171;
+  --status-info-text: #38bdf8;
+  --status-neutral-text: #cbd5e1;
   
   /* Thước đo độ mạnh mật khẩu */
   --strength-weak: #ef4444;
@@ -1004,6 +1009,15 @@ a:hover {
 }
 .hub-status-indicator.status-connecting .hub-status-dot {
   background-color: #06b6d4;
+}
+
+.hub-status-indicator.status-stale {
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.35);
+  background-color: rgba(245, 158, 11, 0.08);
+}
+.hub-status-indicator.status-stale .hub-status-dot {
+  background-color: #f59e0b;
 }
 
 .hub-status-indicator.status-offline {
@@ -2030,6 +2044,20 @@ a:hover {
   --color-danger: #dc2626;
   --color-danger-bg: rgba(220, 38, 38, 0.1);
   --color-danger-border: rgba(220, 38, 38, 0.3);
+  --color-warning: #92400e;
+  --color-warning-bg: #fff7d6;
+  --color-warning-border: #d97706;
+  --color-success: #047857;
+  --color-success-bg: #dcfce7;
+  --color-success-border: #059669;
+  --color-info: #0369a1;
+  --color-info-bg: #e0f2fe;
+  --color-info-border: #0284c7;
+  --status-success-text: #047857;
+  --status-warning-text: #92400e;
+  --status-danger-text: #b91c1c;
+  --status-info-text: #0369a1;
+  --status-neutral-text: #334155;
 
   --color-text-main: #243B36;
   --color-text-muted: #5B7069;
@@ -2373,55 +2401,36 @@ a:hover {
   display: inline-block;
 }
 
-/* Bố cục 2 cột Settings trên Desktop */
-.settings-main-grid {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 1.5rem;
-  align-items: start;
-}
-
-@media (max-width: 920px) {
-  .settings-main-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.settings-sidebar {
+/* Bộ chọn phân hệ Settings dạng dropdown thống nhất desktop/mobile. */
+.settings-section-picker {
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  padding: 0.6rem;
-}
-
-.settings-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.settings-nav-item {
-  display: flex;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  display: grid;
+  grid-template-columns: minmax(130px, auto) minmax(220px, 360px);
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  text-decoration: none;
-  transition: all var(--transition-fast);
+  gap: 0.9rem;
 }
 
-.settings-nav-item:hover {
-  background-color: var(--color-bg-subtle);
+.settings-section-picker-label {
   color: var(--color-text-main);
-  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
-.settings-nav-item.active {
-  background-color: var(--color-primary-light);
-  color: var(--color-primary);
-  font-weight: 600;
+.settings-section-select {
+  min-height: 42px;
+  background-color: var(--color-bg-subtle);
+  cursor: pointer;
+}
+
+@media (max-width: 620px) {
+  .settings-section-picker {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
 }
 
 .settings-content-pane {
@@ -2518,7 +2527,7 @@ a:hover {
 
 .appearance-layout-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
@@ -2842,166 +2851,6 @@ a:hover {
 
 .tz-detect-btn {
   white-space: nowrap;
-}
-
-/* ==========================================================================
-   Appearance Preview Panel (Khung xem trước giao diện)
-   Bố cục tối giản: Tiêu đề, thẻ mẫu, badge, đồng hồ, chú thích
-   Đồng bộ toàn bộ tên class với AppearancePreview.jsx
-   ========================================================================== */
-.settings-preview-panel,
-.appearance-preview-card {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  padding: 1.25rem;
-  position: sticky;
-  top: 1.5rem;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.preview-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.preview-header-icon {
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-primary);
-  flex-shrink: 0;
-}
-
-.preview-header-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.preview-title,
-.preview-card-header h3 {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-text-main);
-  margin: 0;
-}
-
-.preview-card-container {
-  width: 100%;
-}
-
-.preview-sample-card {
-  background-color: var(--color-bg-subtle);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.preview-card-top,
-.preview-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.preview-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  background-color: var(--color-primary-light);
-  color: var(--color-primary);
-  border: 1px solid var(--color-primary-light);
-}
-
-.preview-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--color-primary);
-}
-
-.preview-clock,
-.preview-dt-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.825rem;
-  font-weight: 600;
-  color: var(--color-accent-cyan);
-  white-space: nowrap;
-}
-
-.preview-card-heading,
-.preview-card-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-text-main);
-  margin: 0;
-}
-
-.preview-card-desc {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  line-height: 1.45;
-  margin: 0;
-}
-
-.preview-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.25rem;
-  flex-wrap: wrap;
-}
-
-.preview-sample-btn,
-.preview-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.825rem;
-  font-weight: 600;
-  border-radius: 6px;
-  background-color: var(--color-primary);
-  color: #ffffff;
-  user-select: none;
-  pointer-events: none;
-}
-
-.preview-timezone-pill {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  padding: 0.25rem 0.55rem;
-  border-radius: 6px;
-  max-width: 170px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.preview-disclaimer {
-  font-size: 0.775rem;
-  color: var(--color-text-subtle);
-  line-height: 1.4;
-  margin: 0;
-  font-style: italic;
 }
 
 /* ==========================================================================
@@ -4878,6 +4727,173 @@ a:hover {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   TỐI ƯU HÓA ĐỘ TƯƠNG PHẢN (WCAG AA) & VÙNG NGUY HIỂM (DARK / LIGHT THEME)
+   ========================================================================== */
+
+/* Nút Vùng nguy hiểm: chữ luôn 100% đọc được ở cả 2 chế độ */
+.btn-danger,
+.btn-danger-confirm {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff !important;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn-danger:hover:not(:disabled),
+.btn-danger-confirm:hover:not(:disabled) {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-danger,
+[data-theme="dark"] .btn-danger-confirm {
+  background-color: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .btn-outline {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .btn-outline:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-outline.btn-danger {
+  border-color: #ef4444;
+  color: #fca5a5;
+  background-color: transparent;
+}
+
+[data-theme="dark"] .btn-outline.btn-danger:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+/* Tối ưu padding và chống text chạm viền */
+.settings-card,
+.module-card,
+.overview-card {
+  padding: 1.25rem;
+}
+
+.form-control,
+.settings-select {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+/* Tương phản cao cho các Badge và Chỉ báo */
+[data-theme="dark"] .card-status-badge {
+  background-color: #0f192d;
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .pill-owner {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+[data-theme="dark"] .pill-viewer {
+  background-color: rgba(100, 116, 139, 0.2);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+}
+
+/* Đồng bộ tương phản nhãn trạng thái cho mọi dashboard thiết bị. */
+.hub-status-indicator.status-online,
+.live-device-badge.is-live,
+.badge-live,
+.pill-closed,
+.pill-ok,
+.pill-safe,
+.status-completed,
+.pill-owner,
+.access-pill-owner {
+  color: var(--status-success-text);
+}
+
+.hub-status-indicator.status-stale,
+.pill-warning,
+.pill-open,
+.status-in_progress {
+  color: var(--status-warning-text);
+}
+
+.hub-status-indicator.status-offline,
+.pill-danger,
+.pill-buzzer,
+.status-error,
+.badge-danger {
+  color: var(--status-danger-text);
+}
+
+.hub-status-indicator.status-connecting,
+.pill-lid,
+.pill-bolt,
+.pill-warm,
+.pill-event-driven,
+.badge-event,
+.badge-info,
+.access-pill-viewer,
+.pill-viewer {
+  color: var(--status-info-text);
+}
+
+.hub-status-indicator.status-not_connected,
+.live-device-badge:not(.is-live),
+.badge-offline,
+.pill-offline,
+.pill-mode,
+.pill-metric,
+.pill-seq,
+.card-status-badge,
+.nav-owner-pill,
+.status-scheduled,
+.status-cancelled {
+  color: var(--status-neutral-text);
+}
+
+.card-status-badge,
+.live-device-badge,
+.hub-status-indicator,
+.device-role-pill,
+.access-pill,
+.status-pill {
+  font-weight: 700;
+}
+
+.card-status-badge,
+.live-device-badge:not(.is-live) {
+  border-style: solid;
+  border-color: var(--color-border-hover);
+}
+
+[data-theme="light"] .hub-status-indicator.status-not_connected,
+[data-theme="light"] .live-device-badge:not(.is-live),
+[data-theme="light"] .badge-offline,
+[data-theme="light"] .pill-offline,
+[data-theme="light"] .pill-mode,
+[data-theme="light"] .pill-metric,
+[data-theme="light"] .pill-seq,
+[data-theme="light"] .card-status-badge,
+[data-theme="light"] .nav-owner-pill {
+  background-color: #eef2f7;
+  border-color: #94a3b8;
+}
+
 
 
 

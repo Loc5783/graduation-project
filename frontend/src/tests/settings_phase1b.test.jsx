@@ -1162,12 +1162,14 @@ describe('Giai đoạn 1B: Khung Cài đặt và Mục Giao diện', () => {
         root.render(<TestSettingsRouter initialEntry="/settings" />);
       });
 
-      // Kiểm tra có sidebar cài đặt và hiển thị mục Giao diện
-      expect(container.querySelector('.settings-sidebar')).not.toBeNull();
+      // Bộ chọn phân hệ đã được rút gọn thành dropdown và nội dung mặc định là Giao diện.
+      const sectionSelect = container.querySelector('#settings-section-select');
+      expect(sectionSelect).not.toBeNull();
+      expect(sectionSelect.value).toBe('appearance');
       expect(container.querySelector('.appearance-settings-page')).not.toBeNull();
     });
 
-    it('User thông thường: Sidebar hiển thị 5 mục, truy cập /settings/admin bị chặn 403', async () => {
+    it('User thông thường: Dropdown hiển thị 5 mục, truy cập /settings/admin bị chặn 403', async () => {
       const normalUser = { id: 'u1', name: 'Người Dùng Thường', email: 'user@example.com', role: 'member', owned: [] };
       vi.spyOn(authService, 'getMeService').mockResolvedValue({
         success: true,
@@ -1187,15 +1189,16 @@ describe('Giai đoạn 1B: Khung Cài đặt và Mục Giao diện', () => {
         root.render(<TestSettingsRouter initialEntry="/settings/admin" />);
       });
 
-      // Quyền riêng tư có lối vào riêng, sidebar cài đặt chỉ có 5 mục.
-      const navItems = container.querySelectorAll('.settings-nav-item');
-      expect(navItems.length).toBe(5);
+      // Quyền riêng tư có lối vào riêng, dropdown cài đặt chỉ có 5 mục.
+      const sectionOptions = container.querySelectorAll('#settings-section-select option');
+      expect(sectionOptions.length).toBe(5);
+      expect(Array.from(sectionOptions).some((option) => option.value === 'admin')).toBe(false);
 
       // Vùng nội dung báo không có quyền
       expect(container.textContent).toContain('Không có quyền truy cập khu vực quản trị');
     });
 
-    it('User Admin: Sidebar hiển thị 6 mục và có quyền vào /settings/admin', async () => {
+    it('User Admin: Dropdown hiển thị 6 mục và có quyền vào /settings/admin', async () => {
       const adminUser = { id: 'admin1', name: 'Quản Trị Viên', email: 'admin@example.com', role: 'admin', owned: [] };
       vi.spyOn(authService, 'getMeService').mockResolvedValue({
         success: true,
@@ -1215,9 +1218,10 @@ describe('Giai đoạn 1B: Khung Cài đặt và Mục Giao diện', () => {
         root.render(<TestSettingsRouter initialEntry="/settings/admin" />);
       });
 
-      // Mục Quyền riêng tư đã tách ra khỏi sidebar cài đặt.
-      const navItems = container.querySelectorAll('.settings-nav-item');
-      expect(navItems.length).toBe(6);
+      // Mục Quyền riêng tư đã tách ra khỏi dropdown cài đặt.
+      const sectionOptions = container.querySelectorAll('#settings-section-select option');
+      expect(sectionOptions.length).toBe(6);
+      expect(Array.from(sectionOptions).some((option) => option.value === 'admin')).toBe(true);
 
       // Vùng nội dung là placeholder Quản trị
       expect(container.textContent).toContain('Quản trị');

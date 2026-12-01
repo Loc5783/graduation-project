@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,98 +6,76 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  getNotificationsApi,
-  markNotificationAsReadApi,
-  markAllNotificationsAsReadApi,
-  deleteNotificationApi
-} from '../api/notificationsApi';
+import { markNotificationAsReadApi, markAllNotificationsAsReadApi } from '../api/notificationsApi';
 import { useAlerts } from '../context/AlertContext';
 
 export default function NotificationsScreen({ onBack }) {
-  const { refreshAlerts } = useAlerts();
-
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { notifications, notificationsError, refreshNotifications } = useAlerts();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'UNREAD' | 'CRITICAL'
 
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const res = await getNotificationsApi({ limit: 50 });
-      if (res.success && Array.isArray(res.data?.notifications)) {
-        setNotifications(res.data.notifications);
-      }
-    } catch (err) {
-      console.warn('Lỗi tải thông báo:', err);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchNotifications().finally(() => setLoading(false));
-  }, [fetchNotifications]);
+    refreshNotifications();
+  }, [refreshNotifications]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([fetchNotifications(), refreshAlerts()]);
+    await refreshNotifications();
     setRefreshing(false);
   };
 
   const handleMarkAsRead = async (item) => {
-    if (item.read) return;
+    if (item.isRead) return;
     try {
-      await markNotificationAsReadApi(item._id || item.id);
-      setNotifications(prev =>
-        prev.map(n => ((n._id || n.id) === (item._id || item.id) ? { ...n, read: true } : n))
-      );
-      refreshAlerts();
+      const result = await markNotificationAsReadApi(item.id);
+      if (!result.success) throw new Error(result.message);
+      await refreshNotifications();
     } catch (err) {
-      console.warn('Lỗi đánh dấu đã đọc:', err);
+      Alert.alert('Lỗi', err.message || 'Không thể đánh dấu đã đọc.');
     }
   };
 
   const handleMarkAllRead = async () => {
     try {
-      await markAllNotificationsAsReadApi();
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-      refreshAlerts();
-    } catch (err) {
-      Alert.alert('Lỗi', 'Không thể đánh dấu tất cả đã đọc.');
-    }
-  };
-
-  const handleDelete = async (item) => {
-    try {
-      await deleteNotificationApi(item._id || item.id);
-      setNotifications(prev => prev.filter(n => (n._id || n.id) !== (item._id || item.id)));
-      refreshAlerts();
+      const result = await markAllNotificationsAsReadApi();
+      if (!result.success) throw new Error(result.message);
+      await refreshNotifications();
     } catch {
-      Alert.alert('Lỗi', 'Không thể xóa thông báo này.');
+      Alert.alert('Lỗi', 'Không thể đánh dấu tất cả đã đọc.');
     }
   };
 
   // Lọc theo tab
   const filteredNotifications = notifications.filter(n => {
-    if (filter === 'UNREAD') return !n.read;
-    if (filter === 'CRITICAL') return n.type === 'critical' || n.priority === 'high';
+    if (filter === 'UNREAD') return !n.isRead;
+    if (filter === 'CRITICAL') return n.severity === 'urgent';
     return true;
   });
 
-  const getIconConfig = (type) => {
-    switch (type) {
-      case 'critical':
-      case 'danger':
+  const getIconConfig = (severity) => {
+    switch (severity) {
+      case 'urgent':
         return { name: 'alert-circle', color: '#ef4444' };
       case 'warning':
         return { name: 'warning', color: '#f59e0b' };
-      case 'security':
+      case 'info':
         return { name: 'shield', color: '#3b82f6' };
       default:
         return { name: 'information-circle', color: '#0f766e' };
+    }
+  };
+
+  const describe = (item) => {
+    const device = item.params?.deviceId || 'thiết bị';
+    switch (item.eventCode) {
+      case 'DEVICE_ALERT': return ['Cảnh báo thiết bị', `${device}: ${item.params?.alertKind || 'Có cảnh báo mới'}`];
+      case 'DEVICE_DISCONNECTED': return ['Thiết bị mất kết nối', `${device} đã ngừng gửi dữ liệu mới.`];
+      case 'SESSION_REVOKED': return ['Phiên đăng nhập đã bị thu hồi', `${item.params?.deviceLabel || 'Thiết bị'} · ${item.params?.browserLabel || 'Trình duyệt'}`];
+      case 'UNUSUAL_DATA_ACCESS': return ['Truy cập dữ liệu bất thường', `Đã ghi nhận lượt đọc bị từ chối đối với ${device}.`];
+      default: return ['Thông báo', 'Có sự kiện mới trong tài khoản.'];
     }
   };
 
@@ -112,8 +90,9 @@ export default function NotificationsScreen({ onBack }) {
   };
 
   const renderItem = ({ item }) => {
-    const isUnread = !item.read;
-    const icon = getIconConfig(item.type);
+    const isUnread = !item.isRead;
+    const icon = getIconConfig(item.severity);
+    const [title, message] = describe(item);
 
     return (
       <TouchableOpacity
@@ -128,22 +107,15 @@ export default function NotificationsScreen({ onBack }) {
         <View style={styles.itemContent}>
           <View style={styles.itemHeaderRow}>
             <Text style={[styles.itemTitle, isUnread && styles.unreadText]} numberOfLines={1}>
-              {item.title}
+              {title}
             </Text>
             <Text style={styles.itemTime}>{formatTime(item.createdAt)}</Text>
           </View>
           <Text style={styles.itemMessage} numberOfLines={3}>
-            {item.message}
+            {message}
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.deleteBtn}
-          onPress={() => handleDelete(item)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="trash-outline" size={16} color="#94a3b8" />
-        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -177,7 +149,7 @@ export default function NotificationsScreen({ onBack }) {
           onPress={() => setFilter('UNREAD')}
         >
           <Text style={[styles.tabText, filter === 'UNREAD' && styles.activeTabText]}>
-            Chưa đọc ({notifications.filter(n => !n.read).length})
+            Chưa đọc ({notifications.filter(n => !n.isRead).length})
           </Text>
         </TouchableOpacity>
 
@@ -191,21 +163,25 @@ export default function NotificationsScreen({ onBack }) {
         </TouchableOpacity>
       </View>
 
-      {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#0f766e" />
-        </View>
-      ) : (
+      {notificationsError && <Text style={styles.errorText}>{notificationsError}</Text>}
+      {(
         <FlatList
           data={filteredNotifications}
-          keyExtractor={(item) => item._id || item.id || String(Math.random())}
+          keyExtractor={(item) => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0f766e']} />}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="mail-open-outline" size={48} color="#cbd5e1" />
-              <Text style={styles.emptyText}>Không có thông báo nào trong danh mục này.</Text>
+              <Ionicons name="mail-open-outline" size={52} color="#94a3b8" />
+              <Text style={styles.emptyTitle}>Hộp thư sạch sẽ</Text>
+              <Text style={styles.emptyText}>
+                {filter === 'UNREAD'
+                  ? 'Bạn đã đọc toàn bộ thông báo. Không còn thông báo mới.'
+                  : filter === 'CRITICAL'
+                    ? 'Không có sự cố nguy hiểm nào cần xử lý.'
+                    : 'Chưa có thông báo nào được lưu trong hệ thống.'}
+              </Text>
             </View>
           }
         />
@@ -338,10 +314,18 @@ const styles = StyleSheet.create({
     padding: 48,
     alignItems: 'center'
   },
+  emptyTitle: {
+    marginTop: 14,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#334155'
+  },
   emptyText: {
-    marginTop: 12,
+    marginTop: 6,
     fontSize: 13,
-    color: '#94a3b8',
-    textAlign: 'center'
-  }
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 18
+  },
+  errorText: { color: '#b91c1c', padding: 14, textAlign: 'center' }
 });

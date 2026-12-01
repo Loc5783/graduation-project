@@ -1,7 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getMeApi, loginApi, registerApi, logoutApi, verifyEmailApi, resendVerificationApi, cancelRegistrationApi } from '../api/authApi';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import {
+  getMeApi,
+  loginApi,
+  registerApi,
+  logoutApi,
+  verifyEmailApi,
+  resendVerificationApi,
+  cancelRegistrationApi
+} from '../api/authApi';
 import { setOnUnauthorized } from '../api/client';
 import { getServerUrl, setServerUrl, getUserInfo, DEFAULT_SERVER_URL } from '../utils/storage';
+import { registerPushNotificationWithServer, unregisterPushOnLogout } from '../services/pushNotificationService';
+import { discoverAndSaveServerUrl } from '../services/serverDiscoveryService';
 
 const AuthContext = createContext(null);
 
@@ -9,50 +19,82 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [serverUrl, setServerUrlState] = useState(DEFAULT_SERVER_URL);
+  const [serverDiscovery, setServerDiscovery] = useState({ status: 'idle', source: null });
 
-  // Tải cấu hình và phiên ban đầu
+  const authSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
   useEffect(() => {
+    isMountedRef.current = true;
+    const seqAtMount = ++authSeqRef.current;
+
     async function init() {
       try {
-        const url = await getServerUrl();
+        setServerDiscovery({ status: 'searching', source: null });
+        const discovery = await discoverAndSaveServerUrl();
+        if (!isMountedRef.current || seqAtMount !== authSeqRef.current) return;
+
+        const url = discovery.serverUrl || await getServerUrl();
+        if (!isMountedRef.current || seqAtMount !== authSeqRef.current) return;
+
         setServerUrlState(url);
+        setServerDiscovery({
+          status: discovery.success ? 'connected' : 'not-found',
+          source: discovery.source || null
+        });
 
         const cachedUser = await getUserInfo();
+        if (!isMountedRef.current || seqAtMount !== authSeqRef.current) return;
         if (cachedUser) {
           setCurrentUser(cachedUser);
         }
 
-        // Kiểm tra lại với máy chủ
         const res = await getMeApi();
+        if (!isMountedRef.current || seqAtMount !== authSeqRef.current) return;
+
         if (res.success && res.data?.user) {
           setCurrentUser(res.data.user);
+          registerPushNotificationWithServer().catch(() => {});
         } else {
           setCurrentUser(null);
         }
       } catch (err) {
         console.warn('Lỗi kiểm tra phiên:', err);
       } finally {
-        setIsLoading(false);
+        if (isMountedRef.current && seqAtMount === authSeqRef.current) {
+          setIsLoading(false);
+        }
       }
     }
 
     setOnUnauthorized(() => {
-      setCurrentUser(null);
+      authSeqRef.current += 1;
+      if (isMountedRef.current) {
+        setCurrentUser(null);
+      }
     });
 
     init();
+
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
   const login = useCallback(async (credentials) => {
+    const seq = ++authSeqRef.current;
     setIsLoading(true);
     try {
       const res = await loginApi(credentials);
-      if (res.success && res.data?.user) {
+      if (seq === authSeqRef.current && res.success && res.data?.user) {
         setCurrentUser(res.data.user);
+        registerPushNotificationWithServer().catch(() => {});
       }
       return res;
     } finally {
-      setIsLoading(false);
+      if (seq === authSeqRef.current && isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -61,40 +103,60 @@ export function AuthProvider({ children }) {
     try {
       return await registerApi(data);
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   const logout = useCallback(async () => {
+    authSeqRef.current += 1;
     try {
+      await unregisterPushOnLogout().catch(() => {});
       await logoutApi();
     } finally {
-      setCurrentUser(null);
+      if (isMountedRef.current) {
+        setCurrentUser(null);
+      }
     }
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    const seq = ++authSeqRef.current;
+    const response = await getMeApi();
+    if (seq === authSeqRef.current && isMountedRef.current && response.success && response.data?.user) {
+      setCurrentUser(response.data.user);
+    }
+    return response;
   }, []);
 
   const updateServerUrl = useCallback(async (newUrl) => {
     const saved = await setServerUrl(newUrl);
-    if (saved) {
+    if (saved && isMountedRef.current) {
       setServerUrlState(saved);
     }
     return saved;
   }, []);
 
+  const currentUserId = currentUser?.id || currentUser?._id || null;
+
   return (
     <AuthContext.Provider
       value={{
         currentUser,
+        currentUserId,
         isAuthenticated: Boolean(currentUser),
         isLoading,
         serverUrl,
+        serverDiscovery,
         updateServerUrl,
         login,
         register,
         verifyEmail: verifyEmailApi,
         resendVerification: resendVerificationApi,
         cancelRegistration: cancelRegistrationApi,
-        logout
+        logout,
+        refreshMe
       }}
     >
       {children}

@@ -120,7 +120,7 @@ export const dictionary = {
     device_smart_door_lock: 'Khóa cửa thông minh',
     device_smart_speaker: 'Loa thông minh',
     device_window_sensor: 'Cảm biến cửa sổ',
-    device_smart_plug: 'Ổ cắm thông minh',
+    device_smart_plug: 'Hẹn giờ thiết bị thông minh',
     device_environment_sensor: 'Cảm biến môi trường',
 
     // Auth - Common
@@ -171,7 +171,6 @@ export const dictionary = {
     verify_email_code: 'Mã xác minh',
     verify_email_submit: 'Xác minh',
     verify_email_resend: 'Gửi lại mã',
-    verify_email_existing: 'Tôi đã có mã xác minh',
     btn_go_to_login: 'Đến trang đăng nhập',
 
     // Validation & Error Messages
@@ -573,7 +572,7 @@ export const dictionary = {
     device_smart_door_lock: 'Smart Door Lock',
     device_smart_speaker: 'Smart Speaker',
     device_window_sensor: 'Window Sensor',
-    device_smart_plug: 'Smart Plug',
+    device_smart_plug: 'Smart Device Timer',
     device_environment_sensor: 'Environment Sensor',
 
     // Auth - Common
@@ -624,7 +623,6 @@ export const dictionary = {
     verify_email_code: 'Verification code',
     verify_email_submit: 'Verify',
     verify_email_resend: 'Resend code',
-    verify_email_existing: 'I already have a code',
     btn_go_to_login: 'Go to sign in',
 
     // Validation & Error Messages

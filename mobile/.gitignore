@@ -33,6 +33,15 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Firebase & EAS service account credentials (DO NOT COMMIT)
+/google-services.json
+google-services.json
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+*.keystore.private
+google-services-private*.json
+
 # typescript
 *.tsbuildinfo
 

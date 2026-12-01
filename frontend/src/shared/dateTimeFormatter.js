@@ -77,7 +77,7 @@ export function formatDateTime(dateInput, options = {}) {
 }
 
 /**
- * Trợ giúp định dạng chuỗi mẫu cho card xem trước (AppearancePreview).
+ * Trợ giúp định dạng ngày giờ theo thiết lập giao diện của người dùng.
  */
 export function formatDateTimeSample({ timeZone, dateFormat, hourFormat, date = new Date() } = {}) {
   return formatDateTime(date, { timeZone, dateFormat, hourFormat });

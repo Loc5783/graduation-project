@@ -94,16 +94,16 @@ export function isInQuietHours(now = new Date(), quietHours = {}, timeZone = 'As
  */
 export function isSeverityAllowed(eventSeverity, userMinSeverity) {
   if (userMinSeverity === 'urgent') {
-    return eventSeverity === 'urgent';
+    return eventSeverity === 'urgent' || eventSeverity === 'critical';
   }
   if (userMinSeverity === 'warning') {
-    return eventSeverity === 'warning' || eventSeverity === 'urgent';
+    return eventSeverity === 'warning' || eventSeverity === 'urgent' || eventSeverity === 'critical';
   }
   if (userMinSeverity === 'all') {
-    return ['info', 'warning', 'urgent'].includes(eventSeverity);
+    return ['info', 'warning', 'urgent', 'critical'].includes(eventSeverity);
   }
   // Mặc định fallback an toàn như 'warning'
-  return eventSeverity === 'warning' || eventSeverity === 'urgent';
+  return eventSeverity === 'warning' || eventSeverity === 'urgent' || eventSeverity === 'critical';
 }
 
 /**

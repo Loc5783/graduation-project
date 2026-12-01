@@ -58,6 +58,8 @@ export async function logoutApi() {
   return res;
 }
 
-export async function testConnectionApi() {
-  return await apiRequest('/api/health', { timeoutMs: 4000 });
+export async function testConnectionApi(candidateUrl = null) {
+  const options = { timeoutMs: 4000 };
+  if (candidateUrl) options.baseUrl = candidateUrl;
+  return await apiRequest('/api/health', options);
 }

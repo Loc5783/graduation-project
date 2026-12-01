@@ -218,7 +218,7 @@ export default function SmartBinDashboard() {
                 <span>
                   {isEn
                     ? ' 30cm indicates empty bin (0%), 5cm indicates 100% capacity. When fill level exceeds 80%, hardware triggers full alert.'
-                    : ' 30cm tương ứng thùng rác trống (0%), 5cm tương ứng đầy 100%. Khi vượt quá 80%, còi và đèn LED đỏ trên thùng tự kích hoạt.'}
+                    : ' 30cm tương ứng thùng rác trống (0%), 5cm tương ứng đầy 100%. Khi vượt quá 80%, đèn LED đỏ trên thùng bật và nắp tự mở ở chế độ tự động.'}
                 </span>
               </li>
               <li>

@@ -16,6 +16,7 @@ const schema = new mongoose.Schema({
   customName: { type: String, default: null, trim: true, maxlength: 50 },
   claimedAt: { type: Date, default: null },
   ownershipEpoch: { type: Number, default: 0 },
+  incidentResolutionVersion: { type: Number, default: 0 },
   collectionEnabled: { type: Boolean, default: true }
 }, { timestamps: true, collection: 'registered_devices' });
 

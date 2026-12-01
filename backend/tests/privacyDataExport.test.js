@@ -47,7 +47,8 @@ describe('privacy data CSV', () => {
     expect(result.status).toBe(200);
     expect(result.headers['content-type']).toContain('text/csv');
     expect(result.headers['cache-control']).toContain('no-store');
-    expect(result.text).toContain('export.a@example.com');
+    expect(result.text).toContain('ex***@example.com'); // email is masked, even in the account's own export
+    expect(result.text).not.toContain('export.a@example.com');
     expect(result.text).not.toContain('export-a'); // internal dedup key never exported
     expect(result.text).not.toContain('export.b@example.com');
     expect(result.text).not.toContain(String(ub._id));

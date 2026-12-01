@@ -5,6 +5,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -54,10 +55,18 @@ class BrokerBridge:
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
         username = os.getenv("MQTT_USERNAME", "")
+        password = os.getenv("MQTT_PASSWORD", "")
+        if not username and not password:
+            credentials_path = Path(__file__).resolve().parent.parent / "mqtt" / "credentials.local.json"
+            if credentials_path.is_file():
+                credentials = json.loads(credentials_path.read_text(encoding="utf-8"))
+                password = credentials.get("smart-home-gateway", "")
+                if password:
+                    username = "smart-home-gateway"
         if username:
-            self.client.username_pw_set(username, os.getenv("MQTT_PASSWORD", ""))
+            self.client.username_pw_set(username, password)
         try:
-            self.client.connect_async(os.getenv("MQTT_HOST", "127.0.0.1"), int(os.getenv("MQTT_PORT", "1883")))
+            self.client.connect_async(os.getenv("MQTT_HOST", "127.0.0.1"), int(os.getenv("MQTT_PORT", "1884")))
             self.client.loop_start()
         except OSError:
             self.connected = False

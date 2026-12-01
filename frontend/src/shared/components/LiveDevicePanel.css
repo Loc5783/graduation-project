@@ -12,3 +12,6 @@
 .live-device-card dd { margin:0; font-weight:600; overflow-wrap:anywhere; text-align:right; }
 .live-device-card small { display:block; margin-top:.7rem; }
 .live-warning { padding:.8rem; border-left:3px solid #d97706; }
+.live-card-actions { margin-top: 0.8rem; padding-top: 0.6rem; border-top: 1px dashed var(--color-border); }
+.btn-live-guidance { background: none; border: 1px solid var(--color-border); border-radius: 6px; padding: 4px 8px; font-size: 0.8rem; font-weight: 600; color: #0f766e; cursor: pointer; transition: background 0.15s; }
+.btn-live-guidance:hover { background: #f0fdfa; border-color: #0f766e; }

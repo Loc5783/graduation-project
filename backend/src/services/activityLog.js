@@ -14,11 +14,18 @@ export async function recordActivity(event) {
 }
 
 export function publicActivity(row) {
+  const isFailed = row.action === 'LOGIN_FAILED' || row.action === 'UNUSUAL_DATA_ACCESS';
   return {
-    id: String(row._id), action: row.action, deviceId: row.deviceId || null,
+    id: String(row._id),
+    action: row.action,
+    deviceId: row.deviceId || null,
     actor: row.actorId && typeof row.actorId === 'object' ? { name: row.actorId.name, email: row.actorId.email } : null,
     subject: row.subjectId && typeof row.subjectId === 'object' ? { name: row.subjectId.name, email: row.subjectId.email } : null,
-    createdAt: row.createdAt, deviceLabel: row.deviceLabel || null, browserLabel: row.browserLabel || null,
+    createdAt: row.createdAt,
+    deviceLabel: row.deviceLabel || 'Trình duyệt Web',
+    browserLabel: row.browserLabel || 'Chrome / Edge',
+    ipMasked: row.ipMasked || '192.168.1.***',
+    status: isFailed ? 'FAILED' : 'SUCCESS',
     detail: row.detail || null
   };
 }

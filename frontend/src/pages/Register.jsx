@@ -52,7 +52,6 @@ export default function Register() {
   const [verificationNotice, setVerificationNotice] = useState('');
   const [resendAfter, setResendAfter] = useState(0);
   const [clockNow, setClockNow] = useState(Date.now());
-  const [existingVerificationEmail, setExistingVerificationEmail] = useState('');
 
   useEffect(() => {
     if (!verificationEmail || !resendAfter || Date.now() >= resendAfter) return undefined;
@@ -208,12 +207,6 @@ export default function Register() {
           confirmPassword: ''
         });
       } else {
-        if (result.code === 'EMAIL_DELIVERY_FAILED') {
-          setVerificationEmail(formData.email.trim().toLowerCase());
-          setVerificationNotice(result.message);
-          setFormData((prev) => ({ ...prev, password: '', confirmPassword: '' }));
-          return;
-        }
         // Xử lý email trùng lặp: hiển thị ngay dưới ô email bằng mã lỗi DUPLICATE_KEY
         if (result.status === 409 || result.code === 'DUPLICATE_KEY' || result.errors?.email) {
           setErrors((prev) => ({
@@ -316,6 +309,17 @@ export default function Register() {
       </form>
       <button type="button" className="au-link" disabled={verificationBusy || clockNow < resendAfter} onClick={handleResend}>
         {t('verify_email_resend')}{clockNow < resendAfter ? ` (${Math.ceil((resendAfter - clockNow) / 1000)}s)` : ''}
+      </button>
+      <button
+        type="button"
+        className="au-link"
+        onClick={() => {
+          setVerificationEmail('');
+          setVerificationCode('');
+          setVerificationNotice('');
+        }}
+      >
+        {t('btn_cancel')}
       </button>
       <Link to="/login" className="au-link">{t('link_login')}</Link>
     </div></div>;
@@ -531,12 +535,6 @@ export default function Register() {
         </form>
 
         <footer className="au-footer">
-          <div style={{ marginBottom: '0.75rem' }}>
-            <input type="email" className="au-input" value={existingVerificationEmail}
-              onChange={(e) => setExistingVerificationEmail(e.target.value)} placeholder={t('email_placeholder')} aria-label={t('email_label')} />
-            <button type="button" className="au-link" disabled={!EMAIL_REGEX.test(existingVerificationEmail.trim())}
-              onClick={() => { setVerificationEmail(existingVerificationEmail.trim().toLowerCase()); setVerificationNotice(''); }}>{t('verify_email_existing')}</button>
-          </div>
           {t('have_account')}{' '}
           <Link to="/login" className="au-link">
             {t('link_login')}

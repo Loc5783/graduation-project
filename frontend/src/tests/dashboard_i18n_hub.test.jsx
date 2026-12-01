@@ -407,7 +407,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       expect(container.textContent).toContain('Smart Door Lock');
       expect(container.textContent).toContain('Smart Speaker');
       expect(container.textContent).toContain('Window Sensor');
-      expect(container.textContent).toContain('Smart Plug');
+      expect(container.textContent).toContain('Smart Device Timer');
       expect(container.textContent).toContain('Environment Sensor');
 
       // Giữ nguyên người phụ trách không dịch
@@ -911,7 +911,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       expect(sidebar.textContent).toContain('Khóa cửa thông minh');
       expect(sidebar.textContent).toContain('Loa thông minh');
       expect(sidebar.textContent).toContain('Cảm biến cửa sổ');
-      expect(sidebar.textContent).toContain('Ổ cắm thông minh');
+      expect(sidebar.textContent).toContain('Hẹn giờ thiết bị thông minh');
       expect(sidebar.textContent).toContain('Cảm biến môi trường');
 
       // Đổi sang EN
@@ -923,7 +923,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       expect(sidebar.textContent).toContain('Smart Door Lock');
       expect(sidebar.textContent).toContain('Smart Speaker');
       expect(sidebar.textContent).toContain('Window Sensor');
-      expect(sidebar.textContent).toContain('Smart Plug');
+      expect(sidebar.textContent).toContain('Smart Device Timer');
       expect(sidebar.textContent).toContain('Environment Sensor');
 
       // Người phụ trách vẫn giữ nguyên

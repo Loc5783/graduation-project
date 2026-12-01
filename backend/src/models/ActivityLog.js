@@ -1,7 +1,12 @@
 import mongoose from 'mongoose';
 
 const activityLogSchema = new mongoose.Schema({
-  action: { type: String, required: true, enum: ['REGISTER', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'DEVICE_SHARED', 'DEVICE_SHARE_REVOKED', 'SHARED_VIEWER_LOGIN', 'SHARED_DEVICE_VIEW', 'DEVICE_DATA_READ', 'DEVICE_COLLECTION_CHANGED', 'UNUSUAL_DATA_ACCESS'] },
+  action: { type: String, required: true, enum: [
+    'REGISTER', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'DEVICE_SHARED', 'DEVICE_SHARE_REVOKED',
+    'SHARED_VIEWER_LOGIN', 'SHARED_DEVICE_VIEW', 'DEVICE_DATA_READ', 'DEVICE_COLLECTION_CHANGED',
+    'UNUSUAL_DATA_ACCESS', 'HOUSE_MODE_CHANGED', 'DEVICE_MAINTENANCE_CREATED', 'DEVICE_MAINTENANCE_RESOLVED',
+    'INCIDENT_RESOLVED'
+  ] },
   actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   deviceId: { type: String, default: null },
@@ -10,6 +15,7 @@ const activityLogSchema = new mongoose.Schema({
   viewBucket: { type: String, default: undefined },
   deviceLabel: { type: String, maxlength: 100, default: null },
   browserLabel: { type: String, maxlength: 100, default: null },
+  ipMasked: { type: String, maxlength: 50, default: '192.168.1.***' },
   detail: { type: String, maxlength: 100, default: null },
   createdAt: { type: Date, default: Date.now, required: true }
 }, { collection: 'activity_logs', timestamps: false });

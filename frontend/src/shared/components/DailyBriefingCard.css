@@ -1,0 +1,423 @@
+/* DailyBriefingCard.css - Tích hợp đầy đủ hệ thống màu Dark / Light / High Contrast */
+.daily-briefing-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  animation: shpCardRise 0.35s ease-out both;
+}
+
+.daily-briefing-card:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-md, var(--shadow-sm));
+  transform: translateY(-2px);
+}
+
+/* Icon kích cỡ chuẩn, căn giữa theo dòng chữ */
+.briefing-expand-icon,
+.briefing-badge-icon,
+.briefing-toggle-arrow,
+.inline-icon,
+.tag-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+.daily-briefing-collapsed {
+  margin-bottom: 16px;
+}
+
+.btn-briefing-expand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--color-text-main);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.btn-briefing-expand:hover {
+  border-color: var(--color-primary);
+  background: var(--color-bg-subtle);
+}
+
+.briefing-expand-icon {
+  font-size: 18px;
+}
+
+.briefing-expand-text {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-main);
+}
+
+.briefing-toggle-arrow {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.briefing-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  padding: 16px;
+}
+
+.briefing-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shpCardRise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shpFadeInUp {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shpFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shpModalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-briefing-card,
+  .highlight-item,
+  .briefing-evidence-modal-backdrop,
+  .briefing-evidence-modal {
+    animation: none !important;
+    transition: none !important;
+  }
+  .daily-briefing-card:hover,
+  .highlight-item:hover {
+    transform: none;
+  }
+}
+
+.briefing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.briefing-title-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.briefing-badge-icon {
+  font-size: 24px;
+}
+
+.briefing-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.briefing-history-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.briefing-collapse-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all var(--transition-fast);
+}
+
+.briefing-collapse-btn:hover {
+  color: var(--color-text-main);
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
+}
+
+.briefing-summary-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-main);
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.briefing-stats-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.stat-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+}
+
+.stat-online {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border-color: var(--color-success-border);
+}
+
+.stat-stale {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+}
+
+.stat-offline {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}
+
+.briefing-highlights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.highlight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  animation: shpFadeInUp 0.3s ease-out both;
+}
+
+.highlight-item:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-bg-surface);
+  transform: translateX(2px);
+}
+
+.highlight-urgent {
+  border-left: 4px solid var(--color-danger);
+}
+
+.highlight-warning {
+  border-left: 4px solid var(--color-warning);
+}
+
+.highlight-info {
+  border-left: 4px solid var(--color-info);
+}
+
+.highlight-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.highlight-tag {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.highlight-text {
+  font-size: 13px;
+  color: var(--color-text-main);
+  line-height: 1.4;
+}
+
+.btn-evidence-link {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.btn-evidence-link:hover {
+  text-decoration: underline;
+}
+
+.briefing-empty-events {
+  padding: 8px 12px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* Modal xem bằng chứng dữ liệu gốc */
+.briefing-evidence-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 16px;
+}
+
+.briefing-evidence-modal-backdrop {
+  animation: shpFadeIn 0.18s ease-out both;
+}
+
+.briefing-evidence-modal {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  box-shadow: var(--shadow-xl);
+  overflow-y: auto;
+  color: var(--color-text-main);
+  animation: shpModalIn 0.2s ease-out both;
+}
+
+.briefing-evidence-modal .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.briefing-evidence-modal .modal-header h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text-main);
+}
+
+.briefing-evidence-modal .modal-body {
+  padding: 16px 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.evidence-row {
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+}
+
+.evidence-row strong {
+  color: var(--color-text-main);
+}
+
+.evidence-list-wrap {
+  margin-top: 14px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+
+.evidence-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.evidence-keyvals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.evidence-keyval-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.evidence-k {
+  color: var(--color-text-muted);
+}
+
+.evidence-v {
+  color: var(--color-text-main);
+  font-weight: 600;
+}
+
+.briefing-evidence-modal .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 480px) {
+  .daily-briefing-card {
+    padding: 12px 14px;
+  }
+  .briefing-title {
+    font-size: 15px;
+  }
+  .highlight-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .btn-evidence-link {
+    align-self: flex-end;
+  }
+}

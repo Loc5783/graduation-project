@@ -230,7 +230,7 @@ describe('Giai đoạn 2A: Thông tin Tài khoản thật & Cập nhật Hồ s�
       const deviceItems = container.querySelectorAll('.account-device-item');
       expect(deviceItems.length).toBe(2);
       expect(container.textContent).toContain('Loa thông minh');
-      expect(container.textContent).toContain('Ổ cắm thông minh');
+      expect(container.textContent).toContain('Hẹn giờ thiết bị thông minh');
 
       // Có link tới /devices/smart-speaker
       const links = Array.from(container.querySelectorAll('.account-dev-link'));
@@ -282,7 +282,7 @@ describe('Giai đoạn 2A: Thông tin Tài khoản thật & Cập nhật Hồ s�
       expect(container.querySelector('.account-no-devices').textContent).toContain('Bạn chưa được phân công thiết bị.');
       expect(container.querySelectorAll('.account-device-item')).toHaveLength(0);
       expect(container.textContent).not.toContain('Khóa cửa thông minh');
-      expect(container.textContent).not.toContain('Ổ cắm thông minh');
+      expect(container.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
     });
 
     it('ID thiết bị lạ không có trong registry: Hiển thị fallback an toàn, không làm ứng dụng crash', async () => {
@@ -859,12 +859,11 @@ describe('Giai đoạn 2A: Thông tin Tài khoản thật & Cập nhật Hồ s�
       });
       expect(patchAppearanceSpy).toHaveBeenCalledTimes(1);
 
-      // 2. Chuyển sang /settings/account bằng cách click link trên sidebar và sửa tên
-      const accountLink = Array.from(container.querySelectorAll('.settings-nav-item')).find(
-        (el) => el.getAttribute('href') === '/settings/account'
-      );
+      // 2. Chuyển sang /settings/account bằng dropdown phân hệ và sửa tên
+      const sectionSelect = container.querySelector('#settings-section-select');
       await act(async () => {
-        accountLink.click();
+        sectionSelect.value = 'account';
+        sectionSelect.dispatchEvent(new Event('change', { bubbles: true }));
       });
 
       const nameInput = container.querySelector('#account-fullname-input');

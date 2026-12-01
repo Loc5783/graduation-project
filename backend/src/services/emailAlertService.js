@@ -9,9 +9,16 @@ const ALERTS = {
   OFFLINE: 'Thiết bị mất kết nối'
 };
 
-export async function deliverDeviceEmailAlert({ userId, eventCode, eventParams, dedupKey }) {
+export async function deliverDeviceEmailAlert({
+  userId,
+  eventCode,
+  eventParams,
+  dedupKey,
+  emailAdapter = { sendEmail, isConfigured: isEmailConfigured },
+  now = new Date()
+}) {
   const label = ALERTS[eventParams?.alertKind];
-  if (!label || !isEmailConfigured() || !eventParams?.deviceId) return false;
+  if (!label || !emailAdapter.isConfigured() || !eventParams?.deviceId) return false;
   const [user, device] = await Promise.all([
     User.findById(userId).select('email emailVerificationRequired emailVerifiedAt'),
     RegisteredDevice.findOne({ deviceId: eventParams.deviceId }).select('ownerUserId viewerUserIds').lean()
@@ -28,9 +35,9 @@ export async function deliverDeviceEmailAlert({ userId, eventCode, eventParams, 
     throw error;
   }
   try {
-    await sendEmail({ to: user.email, subject: `[Smart Home Privacy] ${label}`,
+    await emailAdapter.sendEmail({ to: user.email, subject: `[Smart Home Privacy] ${label}`,
       text: `${label} tại thiết bị ${eventParams.deviceId}. Hãy đăng nhập để xem trạng thái mới nhất.\nMã sự kiện: ${eventCode}` });
-    await EmailAlert.updateOne({ _id: record._id }, { $set: { status: 'sent', sentAt: new Date() } });
+    await EmailAlert.updateOne({ _id: record._id }, { $set: { status: 'sent', sentAt: now } });
     return true;
   } catch (error) {
     await EmailAlert.updateOne({ _id: record._id }, { $set: { status: 'failed' } }).catch(() => {});

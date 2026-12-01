@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch, ActivityIndicator } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
+import { getEnvironmentStatus } from '../utils/environmentStatus';
 
 const DEVICE_CONFIG = {
   'smart-bin': {
@@ -55,7 +56,7 @@ export default function DeviceCard({ device, onPress }) {
 
   const isOwner = device.access === 'owner';
   const live = liveData[device.id];
-  const isOnline = Boolean(live?.brokerConnected);
+  const isOnline = Boolean(live?.brokerConnected && live?.fresh);
   const data = live?.data || {};
 
   const handleTogglePlug = async (val) => {
@@ -82,32 +83,23 @@ export default function DeviceCard({ device, onPress }) {
   const renderTelemetry = () => {
     switch (device.id) {
       case 'environment-sensor': {
-        const alertLevel = data.alertLevel || 'SAFE';
-        let badgeColor = '#10b981';
-        let badgeText = 'An toàn';
-        if (alertLevel === 'DANGER') {
-          badgeColor = '#ef4444';
-          badgeText = 'Khí Gas Nguy Hiểm!';
-        } else if (alertLevel === 'WARNING') {
-          badgeColor = '#f59e0b';
-          badgeText = 'Cảnh báo Gas';
-        }
+        const gasStatus = getEnvironmentStatus(live);
 
         return (
           <View style={styles.telemetryGrid}>
             <View style={styles.telemetryItem}>
               <Text style={styles.metricLabel}>Khí gas:</Text>
-              <View style={[styles.gasBadge, { backgroundColor: badgeColor }]}>
-                <Text style={styles.gasBadgeText}>{badgeText}</Text>
+              <View style={[styles.gasBadge, { backgroundColor: gasStatus.color }]}>
+                <Text style={styles.gasBadgeText}>{gasStatus.text}</Text>
               </View>
             </View>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Nhiệt độ:</Text>
-              <Text style={styles.metricValue}>{data.temperature != null ? `${data.temperature}°C` : '--'}</Text>
+              <Text style={styles.metricValue}>{isOnline && data.temperature != null ? `${data.temperature}°C` : '--'}</Text>
             </View>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Độ ẩm:</Text>
-              <Text style={styles.metricValue}>{data.humidity != null ? `${data.humidity}%` : '--'}</Text>
+              <Text style={styles.metricValue}>{isOnline && data.humidity != null ? `${data.humidity}%` : '--'}</Text>
             </View>
           </View>
         );

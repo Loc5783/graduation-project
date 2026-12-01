@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -13,53 +13,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { testConnectionApi } from '../api/authApi';
 
 export default function LoginScreen({ onNavigateRegister }) {
-  const { login, serverUrl, updateServerUrl } = useAuth();
+  const { login, serverDiscovery } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [customServerUrl, setCustomServerUrl] = useState(serverUrl || '');
-  const [isTestingServer, setIsTestingServer] = useState(false);
-
-  useEffect(() => {
-    if (serverUrl) {
-      setCustomServerUrl(serverUrl);
-    }
-  }, [serverUrl]);
-
-  const handleTestConnection = async () => {
-    const targetUrl = (customServerUrl || '').trim();
-    if (!targetUrl) {
-      Alert.alert('Lỗi', 'Vui lòng nhập địa chỉ URL máy chủ.');
-      return;
-    }
-    setIsTestingServer(true);
-    try {
-      await updateServerUrl(targetUrl);
-      const res = await testConnectionApi();
-      if (res.status === 200 || res.status === 401 || res.code === 'SUCCESS') {
-        Alert.alert('Kết nối thành công', `Đã kết nối tốt tới máy chủ Backend!\nURL: ${targetUrl}\nTrạng thái: Máy chủ đang hoạt động.`);
-      } else {
-        Alert.alert('Không thể kết nối', `Máy chủ phản hồi mã: ${res.status || res.code}\n${res.message || 'Không có phản hồi hợp lệ'}`);
-      }
-    } catch {
-      Alert.alert('Lỗi kết nối', `Không thể kết nối tới ${targetUrl}.\nVui lòng kiểm tra:\n1. Laptop và điện thoại cùng kết nối 1 mạng Wi-Fi.\n2. Địa chỉ IP laptop hiện tại đúng (VD: http://192.168.1.178:5000).\n3. Backend đang chạy trên laptop.`);
-    } finally {
-      setIsTestingServer(false);
-    }
-  };
-
-  const handleSaveServerUrl = async () => {
-    const targetUrl = (customServerUrl || '').trim();
-    if (!targetUrl) return;
-    await updateServerUrl(targetUrl);
-    Alert.alert('Đã lưu', `Địa chỉ máy chủ đã được lưu:\n${targetUrl}`);
-  };
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -69,9 +30,6 @@ export default function LoginScreen({ onNavigateRegister }) {
 
     setIsSubmitting(true);
     try {
-      if (customServerUrl && customServerUrl !== serverUrl) {
-        await updateServerUrl(customServerUrl);
-      }
       const res = await login({ email: email.trim(), password });
       if (!res.success) {
         if (res.code === 'EMAIL_NOT_VERIFIED') {
@@ -175,56 +133,22 @@ export default function LoginScreen({ onNavigateRegister }) {
           </View>
         </View>
 
-        {/* Cấu hình IP Máy chủ Backend */}
+        {/* Trạng thái kết nối tự động; người dùng không cần nhập địa chỉ IP. */}
         <View style={styles.serverCard}>
-          <TouchableOpacity
-            style={styles.serverHeader}
-            onPress={() => setShowServerConfig(!showServerConfig)}
-          >
+          <View style={styles.serverHeader}>
             <Ionicons name="server-outline" size={18} color="#4b5563" />
             <Text style={styles.serverHeaderText}>
-              Địa chỉ máy chủ: {serverUrl}
+              {serverDiscovery?.status === 'connected'
+                ? 'Đã kết nối máy chủ tự động'
+                : serverDiscovery?.status === 'searching'
+                  ? 'Đang tìm máy chủ...'
+                  : 'Chưa tìm thấy máy chủ'}
             </Text>
-            <Ionicons
-              name={showServerConfig ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color="#4b5563"
-            />
-          </TouchableOpacity>
-
-          {showServerConfig && (
-            <View style={styles.serverBody}>
-              <Text style={styles.serverHint}>
-                Nhập địa chỉ IP mạng Wi-Fi của máy tính (Hiện tại: http://192.168.1.178:5000):
-              </Text>
-              <TextInput
-                style={styles.serverInput}
-                value={customServerUrl}
-                onChangeText={setCustomServerUrl}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <View style={styles.serverBtnRow}>
-                <TouchableOpacity
-                  style={[styles.testBtn, { flex: 1, marginRight: 6 }]}
-                  onPress={handleTestConnection}
-                  disabled={isTestingServer}
-                >
-                  {isTestingServer ? (
-                    <ActivityIndicator size="small" color="#0f766e" />
-                  ) : (
-                    <Text style={styles.testBtnText}>Kiểm tra kết nối</Text>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.saveBtn, { flex: 1, marginLeft: 6 }]}
-                  onPress={handleSaveServerUrl}
-                >
-                  <Text style={styles.saveBtnText}>Lưu địa chỉ</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
+            <View style={[
+              styles.connectionDot,
+              serverDiscovery?.status === 'connected' && styles.connectionDotOnline
+            ]} />
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -368,55 +292,13 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginHorizontal: 8
   },
-  serverBody: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9'
+  connectionDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#f59e0b'
   },
-  serverHint: {
-    fontSize: 11,
-    color: '#64748b',
-    marginBottom: 6
-  },
-  serverInput: {
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 38,
-    fontSize: 13,
-    color: '#0f172a',
-    marginBottom: 8
-  },
-  testBtn: {
-    backgroundColor: '#f0fdfa',
-    borderWidth: 1,
-    borderColor: '#0f766e',
-    borderRadius: 8,
-    paddingVertical: 6,
-    alignItems: 'center'
-  },
-  testBtnText: {
-    color: '#0f766e',
-    fontSize: 12,
-    fontWeight: '600'
-  },
-  serverBtnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  saveBtn: {
-    backgroundColor: '#0f766e',
-    borderRadius: 8,
-    paddingVertical: 7,
-    alignItems: 'center'
-  },
-  saveBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600'
+  connectionDotOnline: {
+    backgroundColor: '#10b981'
   }
 });

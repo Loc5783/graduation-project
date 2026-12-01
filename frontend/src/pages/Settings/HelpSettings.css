@@ -1,0 +1,231 @@
+.help-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.help-guides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.help-guide-card {
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.help-guide-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="dark"] .help-guide-card {
+  background-color: #0f192d;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.help-guide-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.help-guide-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.help-guide-title {
+  font-size: 0.975rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--color-text-main);
+}
+
+.help-guide-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.help-guide-steps li {
+  margin-bottom: 0.25rem;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.faq-details {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-bg-subtle);
+  padding: 0.85rem 1rem;
+  transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .faq-details {
+  background-color: #0f192d;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.faq-details[open] {
+  border-color: var(--color-primary);
+}
+
+.faq-summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--color-text-main);
+  user-select: none;
+}
+
+.faq-summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  border-radius: 4px;
+}
+
+.faq-answer {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  max-width: 720px;
+}
+
+.form-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .form-row-2col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.form-group label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.form-control {
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-main);
+  font-size: 0.925rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-theme="dark"] .form-control {
+  background-color: #0a1120;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f1f5f9;
+}
+
+.form-control:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.support-textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.textarea-char-count {
+  font-size: 0.775rem;
+  color: var(--color-text-muted);
+  text-align: right;
+  margin-top: 0.25rem;
+}
+
+.char-count-warning {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.priority-btn-group {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-priority {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 0.825rem;
+  border-radius: 6px;
+}
+
+.priority-low.active {
+  border-color: #059669;
+  color: #059669;
+  background-color: rgba(5, 150, 105, 0.1);
+}
+
+.priority-medium.active {
+  border-color: #d97706;
+  color: #d97706;
+  background-color: rgba(217, 119, 6, 0.1);
+}
+
+.priority-urgent.active {
+  border-color: #dc2626;
+  color: #dc2626;
+  background-color: rgba(220, 38, 38, 0.1);
+}
+
+.support-form-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 0.5rem;
+}
+
+.btn-submit-support {
+  padding: 10px 20px;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.help-alert {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
