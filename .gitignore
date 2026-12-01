@@ -54,3 +54,7 @@ PROMPT-*.md
 **/__pycache__/
 *.pyc
 iot/firmware/smart-plug/IOT/include/config.h
+
+# Local test/lint output dumps
+/claude-*.txt
+/*-after-*.txt
