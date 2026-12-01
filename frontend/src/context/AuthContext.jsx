@@ -157,6 +157,7 @@ export function AuthProvider({ children, enableDemoAuth = false }) {
       remember: Boolean(remember)
     });
 
+    if (res.success && res.code === 'TWO_FACTOR_REQUIRED') return res;
     if (!res.success || !res.data?.user || !isValidUserData(res.data.user)) {
       const errMsg = res.message || 'Phản hồi đăng nhập từ máy chủ không hợp lệ.';
       setAuthError(errMsg);

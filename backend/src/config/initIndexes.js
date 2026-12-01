@@ -1,3 +1,5 @@
+import { AuthAttempt } from '../middleware/accountRateLimit.js';
+import SecurityChallenge from '../models/SecurityChallenge.js';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import UserSession from '../models/UserSession.js';
@@ -19,6 +21,8 @@ export async function initDatabaseIndexes() {
 
   try {
     await User.init();
+    await AuthAttempt.init();
+    await SecurityChallenge.init();
     console.log('[Database] Chỉ mục Unique Index email của User đã sẵn sàng.');
   } catch (indexError) {
     throw new Error(`Khởi tạo chỉ mục Unique Index email thất bại: ${indexError.message}`);

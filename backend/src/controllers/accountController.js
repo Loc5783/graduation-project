@@ -1,3 +1,4 @@
+import { sessionCookieOptions } from '../config/sessionCookie.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
@@ -11,12 +12,7 @@ import {
   validateLogoutAll
 } from '../validators/accountValidator.js';
 
-const COOKIE_OPTIONS = {
-  path: '/',
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production'
-};
+const COOKIE_OPTIONS = sessionCookieOptions();
 
 /**
  * Cập nhật thông tin hồ sơ người dùng (PATCH /api/account/profile).
@@ -198,6 +194,7 @@ export async function changePassword(req, res, next) {
     // 6. Tái tạo session ID mới cho phiên hiện tại và cập nhật authVersion mới
     const newAuthVersion = typeof updatedUser.authVersion === 'number' ? updatedUser.authVersion : (currentVersion + 1);
     const currentCookieMaxAge = req.session?.cookie?.maxAge;
+    const secondFactorVerified = req.session?.secondFactorVerified === true;
 
     // Đánh dấu thu hồi tất cả phiên cũ của người dùng này trong UserSession
     try {
@@ -233,6 +230,8 @@ export async function changePassword(req, res, next) {
 
       req.session.userId = updatedUser._id.toString();
       req.session.authVersion = newAuthVersion;
+      req.session.secondFactorVerified = secondFactorVerified;
+      req.session.lastUserActivityAt = Date.now();
       if (currentCookieMaxAge) {
         req.session.cookie.maxAge = currentCookieMaxAge;
       }

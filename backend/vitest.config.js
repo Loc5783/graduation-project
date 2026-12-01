@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    setupFiles: ['./tests/setupSecurity.js'],
     environment: 'node',
     globals: true,
     testTimeout: 20000,

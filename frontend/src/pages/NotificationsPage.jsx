@@ -2,6 +2,7 @@ import { useNotificationContext } from '../context/NotificationContext.jsx';
 import { useLanguage, getErrorMessage } from '../context/LanguageContext.jsx';
 import { RefreshIcon, CheckCircleIcon } from '../shared/components/AuthIcons.jsx';
 import NotificationItem from '../shared/components/NotificationItem.jsx';
+import { Link } from 'react-router-dom';
 
 /**
  * Trang Hộp thư thông báo (/notifications).
@@ -25,7 +26,7 @@ export default function NotificationsPage() {
     clearActionError
   } = useNotificationContext();
 
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   return (
     <div className="notifications-page">
@@ -40,6 +41,7 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="page-subtitle">{t('notif_page_subtitle')}</p>
+          <Link to="/settings/notifications">{lang === 'en' ? 'Choose which notifications you receive' : 'Chọn thông báo muốn nhận'}</Link>
         </div>
 
         <div className="notif-header-actions">

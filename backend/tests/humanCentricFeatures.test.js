@@ -321,6 +321,26 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
       expect(res.body.data.prioritySteps[1].text).toContain('TUYỆT ĐỐI KHÔNG');
       expect(res.body.data.whenToSeekHelp).toContain('114');
       expect(res.body.data.disclaimer).toContain('ADC thô');
+      expect(res.body.data.evidenceTimestamp).toBeNull();
+    });
+
+    it('chỉ đính kèm số đo thuộc lượt sở hữu hiện tại khi tài khoản có quyền và thu thập đang bật', async () => {
+      const now = Date.now();
+      const deviceId = 'environment-sensor';
+      const device = await RegisteredDevice.create({
+        deviceId, code: 'ENV001', claimSecretHash: secretHash, ownerUserId: userA._id,
+        claimedAt: new Date(now - 10000), ownershipEpoch: 2
+      });
+      const evidence = async cookie => (await request(app).get('/api/alerts/guidance')
+        .query({ type: 'gas_warning', deviceId }).set('Cookie', cookie).expect(200)).body.data.liveDataEvidence;
+      const observation = { deviceId, observedAt: new Date(now - 5000), expiresAt: new Date(now + 60000), fresh: true, brokerConnected: true };
+      await DeviceObservation.create({ ...observation, ownershipEpoch: 1, data: { temperature: 20 } });
+      expect(await evidence(cookieA)).toBeNull();
+      await DeviceObservation.create({ ...observation, ownershipEpoch: 2, data: { temperature: 25 } });
+      expect(await evidence(cookieA)).toEqual({ temperature: 25 });
+      expect(await evidence(cookieB)).toBeNull();
+      await device.updateOne({ collectionEnabled: false });
+      expect(await evidence(cookieA)).toBeNull();
     });
 
     it('4.2. Quản lý danh bạ khẩn cấp: thêm, lấy danh sách, kiểm tra định dạng số điện thoại', async () => {

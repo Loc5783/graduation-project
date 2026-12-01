@@ -14,9 +14,9 @@ export default function HouseModeSelector() {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
 
-  const [currentMode, setCurrentMode] = useState('HOME');
-  const [confirmedMode, setConfirmedMode] = useState('HOME');
   const [modeData, setModeData] = useState(null);
+  const currentMode = modeData?.currentMode;
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState(null);
@@ -29,20 +29,18 @@ export default function HouseModeSelector() {
       try {
         setLoading(true);
         const res = await getHouseMode();
-        if (isMounted && res.success && res.data) {
-          setCurrentMode(res.data.currentMode);
-          setConfirmedMode(res.data.currentMode);
+        if (isMounted && res.success && MODES.some(mode => mode.id === res.data?.currentMode)) {
           setModeData(res.data);
         }
-      } catch (err) {
-        if (isMounted) setError(err.message);
+      } catch {
+        if (isMounted) setModeData(null);
       } finally {
         if (isMounted) setLoading(false);
       }
     }
     loadMode();
     return () => { isMounted = false; };
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => {
     if (!showExplanation) return undefined;
@@ -54,26 +52,18 @@ export default function HouseModeSelector() {
   }, [showExplanation]);
 
   const handleSelectMode = async (modeId) => {
-    if (modeId === currentMode || updating) return;
+    if (modeId === currentMode || updating || modeData?.canChange !== true) return;
     setError(null);
     setUpdating(true);
 
-    // Optimistic UI state
-    setCurrentMode(modeId);
-
     try {
       const res = await updateHouseMode(modeId);
-      if (res.success && res.data) {
-        setConfirmedMode(res.data.currentMode);
+      if (res.success && MODES.some(mode => mode.id === res.data?.currentMode)) {
         setModeData(res.data);
       } else {
-        // Rollback nếu server trả lỗi
-        setCurrentMode(confirmedMode);
         setError(res.message || (isEn ? 'Failed to save house mode.' : 'Không thể lưu chế độ nhà.'));
       }
     } catch (err) {
-      // Rollback nếu mạng lỗi
-      setCurrentMode(confirmedMode);
       setError(err.message || (isEn ? 'Network error saving house mode.' : 'Lỗi mạng khi lưu chế độ nhà.'));
     } finally {
       setUpdating(false);
@@ -105,13 +95,23 @@ export default function HouseModeSelector() {
     );
   }
 
-  const canChange = modeData?.canChange !== false;
+  if (!modeData) {
+    return (
+      <div className="house-mode-selector-card">
+        <p role="status">{isEn ? 'Current house mode unavailable.' : 'Chưa xác nhận được chế độ sinh hoạt hiện tại.'}</p>
+        <button className="btn btn-outline btn-sm" type="button" onClick={() => setLoadAttempt(value => value + 1)}>
+          {isEn ? 'Reload house mode' : 'Tải lại chế độ'}
+        </button>
+      </div>
+    );
+  }
+  const canChange = modeData.canChange === true;
 
   return (
     <div className="house-mode-selector-card" data-testid="house-mode-selector">
       <div className="mode-selector-header">
         <div className="mode-label-group">
-          <span className="mode-section-title">{isEn ? 'House Context Mode' : 'Chế độ hoàn cảnh sống'}</span>
+          <h2 className="mode-section-title">{isEn ? 'House mode' : 'Chế độ sinh hoạt'}</h2>
           <span className="mode-impact-desc">
             {isEn ? modeData?.enDescription || modeData?.impact : modeData?.description || modeData?.impact}
           </span>
@@ -127,6 +127,7 @@ export default function HouseModeSelector() {
         </button>
       </div>
 
+      {updating && <p role="status">{isEn ? 'Saving house mode…' : 'Đang lưu chế độ…'}</p>}
       {error && (
         <div className="mode-error-banner" role="alert">
           <AlertTriangleIcon className="inline-icon" /> {error}

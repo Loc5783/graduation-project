@@ -1,3 +1,4 @@
+import AdditionalSecurity from './AdditionalSecurity.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage, getErrorMessage } from '../../context/LanguageContext.jsx';
@@ -604,6 +605,7 @@ export default function SecuritySettings({ embedded = false }) {
         <h2 className="settings-page-title">{t('security_title')}</h2>
         <p className="settings-page-desc">{t('security_page_desc')}</p>
       </div>}
+      {!embedded && !isPreviewMode() && <AdditionalSecurity />}
 
       {/* Chế độ xem trước (Preview Mode): Không dựng phiên giả, không gọi API */}
       {isPreviewMode() && (

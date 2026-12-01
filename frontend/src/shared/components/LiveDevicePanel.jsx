@@ -32,6 +32,26 @@ export const DEVICE_FIELD_LABELS = {
   command: ['Lệnh giọng nói', 'Voice command'], result: ['Kết quả lệnh', 'Command result'], time: ['Thời gian', 'Time']
 };
 
+function guideForReading(device) {
+  if (!device || device.collectionEnabled === false || device.awaitingNewReading) return null;
+  if (!device.fresh) return device.data ? 'device_offline' : null;
+  const data = device.data;
+  if (!data) return null;
+  switch (device.id) {
+    case 'environment-sensor': {
+      const levels = [data.alertLevel, data.alertLevelText].map(value => String(value).trim().toUpperCase());
+      if (levels.includes('3') || levels.includes('DANGER')) return 'gas_danger';
+      if (levels.includes('2') || levels.includes('WARNING')) return 'gas_warning';
+      return null;
+    }
+    case 'smart-plug': return data.overload === true ? 'power_overload' : null;
+    case 'smart-door-lock': return data.tamper === true || data.forcedOpen === true ? 'door_tamper' : null;
+    case 'window-sensor': return data.alarm === true ? 'window_alarm' : null;
+    case 'smart-bin': return data.sensorOk === true && Number.isFinite(data.fillPercent) && data.fillPercent >= 80 ? 'bin_full' : null;
+    default: return null;
+  }
+}
+
 export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
   const { lang } = useLanguage();
   const en = lang === 'en';
@@ -63,9 +83,16 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
     <div className="live-device-grid">{ids.map(id => {
       const device = devices.find(d => d.id === id);
       const hasData = device?.data && Object.keys(device.data).length > 0;
+      const guideType = loading || error ? null : guideForReading(device);
+      let status = word('Chưa có số đo', 'No readings yet');
+      if (device?.collectionEnabled === false) status = word('Tạm dừng thu thập', 'Collection paused');
+      else if (loading) status = word('Đang tải…', 'Loading…');
+      else if (error) status = word('Chưa xác nhận', 'Unconfirmed');
+      else if (device?.fresh) status = word('Trực tuyến', 'Online');
+      else if (hasData) status = word('Dữ liệu cũ', 'Last reading');
       return <article key={id} className="live-device-card">
         <div className="live-device-heading"><h3>{NAMES[id]?.[en ? 1 : 0] || id}</h3>
-          <span className={`live-device-badge ${device?.fresh ? 'is-live' : ''}`}>{device?.fresh ? word('Trực tuyến', 'Online') : word('Ngoại tuyến', 'Offline')}</span></div>
+          <span className={`live-device-badge ${device?.fresh && !loading && !error && device.collectionEnabled !== false ? 'is-live' : ''}`}>{status}</span></div>
         {device?.collectionEnabled === false ? <p>{word('Chủ sở hữu đã tắt thu thập dữ liệu trên máy chủ.', 'The owner paused server-side data collection.')}</p>
           : device?.awaitingNewReading ? <p>{word('Đang chờ bản tin mới sau khi nhận thiết bị.', 'Waiting for a new reading after device pairing.')}</p>
           : hasData ? <dl>{Object.entries(device.data).map(([key, value]) => <div key={key}>
@@ -75,20 +102,20 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
         {id === 'environment-sensor' && <small>{word('Gas là giá trị ADC, chưa phải ppm đã hiệu chuẩn.', 'Gas is an ADC reading, not calibrated ppm.')}</small>}
         {id === 'smart-door-lock' && <small>{word('Lệnh servo không xác nhận chốt khóa đã chuyển động thực tế.', 'Servo commands do not confirm physical bolt movement.')}</small>}
         {id === 'smart-plug' && <small>{word('Trạng thái rơ-le không xác nhận tải hoặc thiết bị đang chạy thực tế.', 'Relay status does not confirm physical load or running appliance.')}</small>}
-        <div className="live-card-actions">
+        {guideType && <div className="live-card-actions">
           <button
             type="button"
             className="btn-live-guidance"
-            onClick={() => setGuidanceTarget({ id, data: device?.data })}
+            onClick={() => setGuidanceTarget({ id, guideType })}
           >
             💡 {word('Tôi cần làm gì?', 'What should I do?')}
           </button>
-        </div>
+        </div>}
       </article>;
     })}</div>
     {guidanceTarget && (
       <AlertGuidanceModal
-        alertType={guidanceTarget.id}
+        alertType={guidanceTarget.guideType}
         deviceId={guidanceTarget.id}
         onClose={() => setGuidanceTarget(null)}
       />

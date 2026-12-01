@@ -228,6 +228,9 @@ export async function loginService({ email, password, remember = false } = {}, o
     return res;
   }
 
+  if (res.status === 202 && res.code === 'TWO_FACTOR_REQUIRED' &&
+    typeof res.data?.challengeId === 'string' && /^[a-f0-9]{64}$/.test(res.data.challengeId)) return res;
+
   // HTTP 200 thành công bắt buộc phải có data.user hợp lệ (không chỉ kiểm tra truthy)
   if (!res.data || typeof res.data !== 'object' || !isValidUserData(res.data.user)) {
     return {

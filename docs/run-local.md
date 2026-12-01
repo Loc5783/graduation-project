@@ -1,94 +1,75 @@
-# Chạy frontend và backend trên máy
+# Chạy và sử dụng Smart Home trên web
 
-Ứng dụng hiện có đăng ký/đăng nhập thật, dashboard dạng khung, VI/EN và 5 module.
-Hub/MQTT và chức năng phần cứng chưa được tích hợp. Tài khoản đăng ký mới là viewer.
+## 1. Lấy mã nguồn
 
-## Chuẩn bị
+Chuẩn bị Git, Node.js 24 kèm npm, một cơ sở dữ liệu MongoDB dành cho phát triển và tài khoản SMTP có địa chỉ gửi đã xác minh. Dùng MongoDB Atlas hoặc MongoDB replica set để hỗ trợ giao dịch khi xử lý sự cố.
 
-- Dùng Node.js 24 để khớp môi trường đã kiểm tra, cùng npm và MongoDB cục bộ.
-- Sau khi clone, chuyển sang nhánh `integration`. Lệnh bên dưới chạy từ thư mục repo.
-- Mỗi thành viên có database và cấu hình riêng; dữ liệu MongoDB không nằm trong Git.
-- MongoDB mặc định tại `127.0.0.1:27017`; không mở cổng ra mạng ngoài để chạy hướng dẫn này.
+Mở PowerShell tại thư mục muốn lưu dự án.
 
-## Backend — cửa sổ PowerShell 1
+```powershell
+git clone --branch codex/human-centered-web https://github.com/Loc5783/graduation-project.git
+cd graduation-project
+```
+
+## 2. Cấu hình và chạy máy chủ
+
+Trong cửa sổ PowerShell thứ nhất, từ thư mục dự án:
 
 ```powershell
 cd backend
 npm ci
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
 ```
 
-Chỉ sao chép khi chưa có `.env`; không ghi đè cấu hình riêng đã sử dụng.
-Mở `.env`, giữ `PORT=5000`, URI database phát triển `smart_home_privacy`, và thay
-`SESSION_SECRET` mẫu bằng chuỗi ngẫu nhiên riêng. Có thể sinh chuỗi trên máy bằng:
+Điền các giá trị sau vào `.env` trên máy của bạn. Tệp này chứa thông tin riêng.
+
+| Biến | Giá trị cần đặt |
+| --- | --- |
+| `NODE_ENV`, `PORT` | `development` và `5000` |
+| `MONGODB_URI` | URI của database phát triển. Nếu dùng Atlas, cấp quyền cho tài khoản database và cho phép IP của máy chạy backend. |
+| `SESSION_SECRET`, `EMAIL_CODE_SECRET` | Hai chuỗi riêng. Chạy lệnh bên dưới hai lần để tạo từng chuỗi trên máy. |
+| `ALLOWED_ORIGINS` | `http://localhost:5180` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Điền theo nhà cung cấp email. Cổng 465 dùng TLS, cổng 587 dùng STARTTLS. |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` để xác minh email khi đăng ký |
+| `REQUIRE_EMAIL_2FA`, `SESSION_IDLE_MINUTES` | Ví dụ `false` và `30` để người dùng tự chọn xác thực hai bước và tự đăng xuất sau 30 phút không hoạt động |
+| `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAME_SITE` | `false` và `lax` khi chạy HTTP trên localhost |
+| `IOT_GATEWAY_URL` | Khi dùng thiết bị thật, trỏ đến gateway của hệ thống. Mặc định là `http://127.0.0.1:8001`. |
 
 ```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Dán kết quả vào `.env` trên máy, không gửi vào chat, commit hoặc dùng lại secret của người khác.
-Nếu MongoDB có xác thực, cấu hình URI riêng trong `.env`; không đưa credential vào source.
+Lưu tệp cấu hình rồi chạy:
 
 ```powershell
 npm run dev
 ```
 
-Chờ MongoDB, unique index và session store sẵn sàng, máy chủ nghe tại `127.0.0.1:5000`.
+## 3. Mở giao diện
 
-## Frontend — cửa sổ PowerShell 2
+Trong cửa sổ PowerShell thứ hai, từ thư mục `graduation-project`:
 
 ```powershell
 cd frontend
 npm ci
-$env:VITE_PREVIEW_MODE="false"
+$env:VITE_PREVIEW_MODE='false'
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Giữ hai cửa sổ chạy. Nhấn `Ctrl+C` từng cửa sổ để dừng.
-Vite proxy `/api` tới `http://127.0.0.1:5000`. Nếu Vite chuyển sang cổng khác do
-cổng 5173 bận, ưu tiên giải phóng đúng tiến trình phát triển của bạn hoặc cập nhật
-allowlist Origin trong `.env` backend tương ứng; không cho phép mọi origin.
+Mở [Smart Home trên máy của bạn](http://localhost:5180). Giữ cả hai cửa sổ chạy. Nhấn Ctrl+C trong từng cửa sổ khi muốn dừng. Sau khi sửa cấu hình backend, khởi động lại cửa sổ thứ nhất.
 
-## Kiểm tra sử dụng
+## 4. Sử dụng
 
-1. Đăng ký email mới và mật khẩu hợp lệ.
-2. Từ màn hình thành công chuyển sang đăng nhập.
-3. Đăng nhập, mở dashboard và 5 trang thiết bị.
-4. Đổi VI/EN, tải lại và xác nhận phiên còn hiệu lực.
-5. Đăng xuất; mở `/overview` phải yêu cầu đăng nhập lại.
+1. **Tạo tài khoản.** Chọn đăng ký, nhập email và mật khẩu, mở email lấy mã xác minh rồi nhập mã trên web. Sau khi xác minh, đăng nhập bằng tài khoản vừa tạo. Dùng **Quên mật khẩu** trên trang đăng nhập nếu cần đặt lại.
+2. **Kết nối thiết bị.** Từ **Tổng quan**, chọn **Thêm thiết bị** và nhập mã thiết bị cùng mã ghép nối riêng của thiết bị đã được đăng ký trên hệ thống. Người được chủ sở hữu chia sẻ sẽ thấy thiết bị trong nhóm **Được chia sẻ · Chỉ xem**. Tài khoản mới có thể mở web trước khi có phần cứng.
+3. **Theo dõi nhà.** Đọc sự cố đang mở, bản tin và chế độ sinh hoạt trên **Tổng quan**. Chủ sở hữu có thể đổi giữa Ở nhà, Đi vắng và Đang ngủ. Mở **Xem số đo từ thiết bị** để kiểm tra dữ liệu. Khi có hướng dẫn phù hợp, chọn **Tôi cần làm gì?**.
+4. **Quản lý từng thiết bị.** Mở trang thiết bị để xem trạng thái, lịch sử, **Ai xem được dữ liệu?** và **Sổ bảo trì**. Chủ sở hữu có thêm mục quản lý chia sẻ và thu thập. Web hỗ trợ sáu thiết bị hiện có gồm khóa cửa, cảm biến cửa sổ, cảm biến môi trường, ổ cắm, thùng rác và loa.
+5. **Bảo vệ tài khoản.** Mở **Cài đặt → Bảo mật** để xem thời hạn tự đăng xuất và cấu hình xác thực hai bước qua email. Xem các lần đăng nhập và phiên đang hoạt động tại **Nhật ký & phiên hoạt động**.
 
-Preview chỉ dùng để phát triển giao diện, không tạo tài khoản hay quyền thật và bị
-tắt trong production. Dùng preview=false khi kiểm tra xác thực.
+## 5. Nếu gặp lỗi
 
-## Kiểm tra tự động
-
-Từ `frontend/`: `npm run lint`, `npm test`, `npm run build`.
-
-Từ `backend/`: `npm test`. Bộ test dùng MongoDB `smart_home_privacy_test` và **xóa
-dữ liệu `users`/`sessions` trong database test**. Không dùng tên này cho dữ liệu cần giữ,
-không chạy đồng thời hai bộ backend test trên cùng database. Database phát triển
-`smart_home_privacy` tách biệt và không được bộ test dọn dữ liệu.
-
-Nếu gặp `EACCES` khi mở socket/kết nối MongoDB, báo kiểm tra bị chặn bởi môi trường;
-không tắt bảo vệ hệ thống hoặc coi test đó đã thành công. Kiểm tra giao diện trên
-trình duyệt thật vẫn cần thực hiện riêng, test JSDOM không xác nhận chất lượng hình ảnh.
-
-## Phân công và quy tắc nhóm
-
-| Module | Người phụ trách | Frontend đang chạy |
-|---|---|---|
-| smart-door-lock | Thành | frontend/src/modules/smart-door-lock/ |
-| smart-speaker | Lộc | frontend/src/modules/smart-speaker/ |
-| window-sensor | Minh | frontend/src/modules/window-sensor/ |
-| smart-plug | Nhật Anh | frontend/src/modules/smart-plug/ |
-| environment-sensor | Quỳnh | frontend/src/modules/environment-sensor/ |
-
-Các nhánh `module/*`, `feature/*`, `fix/*` tích hợp về `integration` theo quy ước nhóm.
-Không tự đổi id/topic hoặc chép frontend sang thư mục planning `frontend/features/`.
-Registry đã đăng ký sẵn 5 module. Thay đổi shared/context/router/dependency cần phối hợp.
-Xem `docs/mqtt-topics.md` trước khi tích hợp phần cứng; mẫu config frontend chưa phải
-hợp đồng backend/firmware đã được kiểm chứng.
-
-Giữ `.env.example` và lockfile trong Git. Không commit `.env`, secret, dữ liệu database,
-`node_modules`, `dist` hoặc file log. Hướng dẫn này là chạy phát triển cục bộ, chưa phải
-cấu hình triển khai production/HTTPS.
+- **Web mở được nhưng không đăng nhập được.** Kiểm tra backend đã kết nối MongoDB, đang nghe cổng 5000 và địa chỉ trên trình duyệt khớp với `ALLOWED_ORIGINS`.
+- **Thiếu mã email.** Kiểm tra thư rác, địa chỉ người nhận, tài khoản SMTP và quyền gửi của `SMTP_FROM`.
+- **Thiết bị chưa có số đo.** Kiểm tra quyền truy cập, trạng thái thu thập và kết nối giữa thiết bị, gateway và backend. Xem thời điểm cập nhật trước khi dùng số đo để quyết định.
+- **Đưa lên hosting.** Build frontend bằng `npm run build` trong `frontend`, phục vụ thư mục `dist` qua HTTPS và chuyển tiếp `/api` tới backend. Xem [cấu hình cookie, proxy và email khi triển khai](AUTH-SECURITY-DEPLOYMENT.md).

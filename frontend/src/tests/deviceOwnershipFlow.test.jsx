@@ -354,7 +354,7 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
     });
 
     // Phụ đề động
-    expect(container.textContent).toContain('Theo dõi và quản lý dữ liệu riêng tư của 1 thiết bị trong nhà bạn.');
+    expect(container.querySelector('.overview-subtitle').textContent).toContain('1 thiết bị bạn có quyền theo dõi');
     expect(container.textContent).not.toContain('5 thiết bị trong hệ thống');
 
     // LiveDevicePanel chỉ có 1 card: Thùng rác
@@ -411,7 +411,7 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
     });
 
     // Phụ đề động: 2 thiết bị
-    expect(container.textContent).toContain('Theo dõi và quản lý dữ liệu riêng tư của 2 thiết bị trong nhà bạn.');
+    expect(container.querySelector('.overview-subtitle').textContent).toContain('2 thiết bị bạn có quyền theo dõi');
 
     // LiveDevicePanel có đúng 2 card
     const liveCards = container.querySelectorAll('.live-device-card');
@@ -560,7 +560,7 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
       await Promise.resolve();
     });
 
-    const sectionTitle = container.querySelector('.nav-section-title');
+    const sectionTitle = container.querySelector('.nav-section-owned');
     expect(sectionTitle).not.toBeNull();
     expect(sectionTitle.textContent.trim()).toBe('Thiết bị của tôi (1)');
     expect(container.querySelector('.nav-section-shared').textContent.trim()).toBe('Được chia sẻ · Chỉ xem (0)');

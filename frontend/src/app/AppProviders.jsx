@@ -1,3 +1,4 @@
+import IdleSession from '../shared/components/IdleSession.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
 import { MyDevicesProvider } from '../context/MyDevicesContext.jsx';
 import { LiveDeviceProvider } from '../context/LiveDeviceContext.jsx';
@@ -13,6 +14,7 @@ export default function AppProviders({ children }) {
   return (
     <LanguageProvider>
       <AuthProvider>
+        <IdleSession />
         <MyDevicesProvider>
           <DeviceProvider>
             <SettingsProvider>

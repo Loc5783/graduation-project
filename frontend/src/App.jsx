@@ -1,3 +1,4 @@
+import SecurityCode from './pages/SecurityCode.jsx';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { deviceRegistry } from './modules/registry.js';
 import SmartBinModule from './modules/smart-bin/index.jsx';
@@ -31,6 +32,8 @@ export default function App() {
       <AppProviders>
         <RouteErrorBoundary>
           <Routes>
+            <Route path="/verify-login" element={<SecurityCode />} />
+            <Route path="/forgot-password" element={<SecurityCode />} />
             {/* Tuyến công khai (Auth) */}
             <Route
               path="/login"

@@ -135,6 +135,11 @@ export default function Login() {
         remember: Boolean(formData.remember)
       });
 
+      if (result.success && result.code === 'TWO_FACTOR_REQUIRED') {
+        setFormData(prev => ({ ...prev, password: '' }));
+        navigate('/verify-login', { state: result.data });
+        return;
+      }
       if (result.success) {
         // Đăng nhập thành công: chuyển hướng vào dashboard hoặc trang trước đó
         const destination = location.state?.from?.pathname || '/overview';
@@ -302,7 +307,7 @@ export default function Login() {
 
             <button
               type="button"
-              onClick={() => setShowForgotNotice(true)}
+              onClick={() => navigate('/forgot-password')}
               className="au-forgot-link"
             >
               {t('forgot_password')}

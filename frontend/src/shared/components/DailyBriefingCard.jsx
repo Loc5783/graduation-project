@@ -51,6 +51,7 @@ export default function DailyBriefingCard() {
   const [briefing, setBriefing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedHighlight, setSelectedHighlight] = useState(null);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
@@ -77,6 +78,7 @@ export default function DailyBriefingCard() {
     async function fetchBriefing() {
       try {
         setLoading(true);
+        setError(null);
         const res = await getDailyBriefing();
         if (isMounted) {
           if (res.success && res.data) {
@@ -93,7 +95,7 @@ export default function DailyBriefingCard() {
     }
     fetchBriefing();
     return () => { isMounted = false; };
-  }, [isEn]);
+  }, [isEn, loadAttempt]);
 
   useEffect(() => {
     if (!selectedHighlight) return undefined;
@@ -114,7 +116,14 @@ export default function DailyBriefingCard() {
   }
 
   if (error || !briefing) {
-    return null;
+    return (
+      <div className="daily-briefing-card">
+        <p role="status">{isEn ? "Today's briefing is unavailable." : 'Chưa tải được bản tin hôm nay.'}</p>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => setLoadAttempt(value => value + 1)}>
+          {isEn ? 'Reload briefing' : 'Tải lại bản tin'}
+        </button>
+      </div>
+    );
   }
 
   const { hasDevices, summary, enSummary, highlights = [], deviceStats, historyNote, enHistoryNote } = briefing;
@@ -186,16 +195,15 @@ export default function DailyBriefingCard() {
               <li
                 key={item.id}
                 className={`highlight-item highlight-${item.severity}`}
-                onClick={() => setSelectedHighlight(item)}
               >
                 <div className="highlight-content">
                   <span className="highlight-tag">
-                    {item.severity === 'urgent' ? (<><AlertTriangleIcon className="tag-icon" /> Khẩn cấp</>) : item.severity === 'warning' ? (<><AlertTriangleIcon className="tag-icon" /> Chú ý</>) : (<><InfoIcon className="tag-icon" /> Thông tin</>)}
+                    {item.severity === 'urgent' ? (<><AlertTriangleIcon className="tag-icon" /> {isEn ? 'Urgent' : 'Khẩn cấp'}</>) : item.severity === 'warning' ? (<><AlertTriangleIcon className="tag-icon" /> {isEn ? 'Warning' : 'Chú ý'}</>) : (<><InfoIcon className="tag-icon" /> {isEn ? 'Information' : 'Thông tin'}</>)}
                   </span>
                   <span className="highlight-text">{isEn ? item.enText : item.text}</span>
                 </div>
                 {item.rawEvidence && (
-                  <button className="btn-evidence-link" type="button" aria-haspopup="dialog">
+                  <button className="btn-evidence-link" type="button" aria-haspopup="dialog" onClick={() => setSelectedHighlight(item)}>
                     {isEn ? 'Evidence →' : 'Dữ liệu gốc →'}
                   </button>
                 )}

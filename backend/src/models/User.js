@@ -200,6 +200,8 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Mật khẩu băm là bắt buộc.']
     },
+    twoFactorEnabled: { type: Boolean, default: false },
+    securityCodeSentAt: { type: Date, default: null, select: false },
     emailVerificationRequired: { type: Boolean, default: false },
     emailVerifiedAt: { type: Date, default: null },
     emailVerificationHash: { type: String, default: null, select: false },
@@ -241,6 +243,7 @@ const userSchema = new mongoose.Schema(
         delete ret.emailVerificationSentAt;
         delete ret.emailVerificationAttempts;
         delete ret.registrationCancelHash;
+        delete ret.securityCodeSentAt;
         return ret;
       }
     }

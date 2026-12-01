@@ -1,3 +1,4 @@
+import { securityStatus, requestTwoFactorChange, confirmTwoFactorChange } from '../controllers/securityController.js';
 import express from 'express';
 import {
   updateProfile,
@@ -48,6 +49,9 @@ export function createAccountRouter(options = {}) {
   router.delete('/sessions/:sessionId', authMiddleware, originMiddleware, revokeSession);
   router.post('/logout-all', authMiddleware, originMiddleware, jsonMiddleware, logoutAll);
 
+  router.get('/security', authMiddleware, securityStatus);
+  router.post('/security/request', authMiddleware, originMiddleware, jsonMiddleware, limiterMiddleware, requestTwoFactorChange);
+  router.post('/security/confirm', authMiddleware, originMiddleware, jsonMiddleware, limiterMiddleware, confirmTwoFactorChange);
   return router;
 }
 

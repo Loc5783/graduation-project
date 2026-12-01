@@ -259,14 +259,17 @@ describe('ActiveIncidentsPermissions - Phân quyền và Ma trận an toàn Aler
     expect(container.textContent).not.toContain('Hệ thống an toàn');
   });
 
-  it('6. CHỈ KHI: Telemetry fresh + Không có incident OPEN -> Mới báo "Hệ thống an toàn"', async () => {
+  it.each([
+    [[], 'Chưa ghi nhận sự cố đang mở'],
+    [[{ id: 'window-sensor', fresh: false, ageSeconds: 30 }], 'Chỉ một phần thiết bị có dữ liệu mới']
+  ])('cho biết phạm vi dữ liệu hiện có khi danh sách sự cố trống (%j)', async (otherDevices, expectedTitle) => {
     vi.spyOn(incidentService, 'getIncidentsApi').mockResolvedValue({
       success: true,
       data: []
     });
 
     const liveVal = {
-      devices: [{ id: 'env-sensor-01', fresh: true, brokerConnected: true, ageSeconds: 3 }],
+      devices: [{ id: 'env-sensor-01', fresh: true, brokerConnected: true, ageSeconds: 3 }, ...otherDevices],
       loading: false,
       error: false
     };
@@ -287,6 +290,6 @@ describe('ActiveIncidentsPermissions - Phân quyền và Ma trận an toàn Aler
       );
     });
 
-    expect(container.textContent).toContain('Hệ thống an toàn');
+    expect(container.querySelector('.incident-title').textContent).toBe(expectedTitle);
   });
 });

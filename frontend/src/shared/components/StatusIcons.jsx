@@ -37,6 +37,16 @@ export function HomeIcon(props) {
   );
 }
 
+export function SlidersIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+      <circle cx="9.5" cy="7" r="2.5" />
+      <circle cx="14.5" cy="17" r="2.5" />
+    </IconBase>
+  );
+}
+
 export function AwayIcon(props) {
   return (
     <IconBase {...props}>

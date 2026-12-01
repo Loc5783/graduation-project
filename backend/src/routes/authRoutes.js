@@ -1,3 +1,5 @@
+import { verifyLogin, forgotPassword, resetPassword, recordUserActivity } from '../controllers/securityController.js';
+import { accountRateLimit } from '../middleware/accountRateLimit.js';
 import express from 'express';
 import { register, login, me, logout, verifyRegistrationEmail, resendRegistrationCode, cancelRegistration } from '../controllers/authController.js';
 import requireAuth from '../middleware/auth.js';
@@ -21,7 +23,7 @@ export function createAuthRouter(options = {}) {
   router.post('/cancel-registration', originMiddleware, jsonMiddleware, limiterMiddleware, cancelRegistration);
 
   // Đăng nhập: kiểm tra nguồn, bắt buộc JSON, giới hạn tần suất
-  router.post('/login', originMiddleware, jsonMiddleware, limiterMiddleware, login);
+  router.post('/login', originMiddleware, jsonMiddleware, limiterMiddleware, accountRateLimit, login);
 
   // Lấy thông tin tài khoản: yêu cầu session đăng nhập hợp lệ
   router.get('/me', requireAuth, me);
@@ -29,6 +31,10 @@ export function createAuthRouter(options = {}) {
   // Đăng xuất: kiểm tra nguồn gửi yêu cầu và bắt buộc JSON
   router.post('/logout', originMiddleware, jsonMiddleware, logout);
 
+  router.post('/verify-login', originMiddleware, jsonMiddleware, limiterMiddleware, verifyLogin);
+  router.post('/forgot-password', originMiddleware, jsonMiddleware, limiterMiddleware, accountRateLimit, forgotPassword);
+  router.post('/reset-password', originMiddleware, jsonMiddleware, limiterMiddleware, resetPassword);
+  router.post('/activity', requireAuth, originMiddleware, jsonMiddleware, recordUserActivity);
   return router;
 }
 

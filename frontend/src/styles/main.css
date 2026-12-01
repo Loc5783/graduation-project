@@ -6,23 +6,24 @@
 
 /* 1. Thiết lập biến màu sắc và Token hệ thống */
 :root {
+  --color-on-primary: #10261c;
   --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   
   /* Bảng màu chính (Brand Colors) - Navy gần đen, Emerald & Cyan */
-  --color-brand-dark: #050911;
-  --color-brand-navy: #0a1120;
-  --color-primary: #10b981;
-  --color-primary-hover: #059669;
-  --color-primary-light: rgba(16, 185, 129, 0.14);
+  --color-brand-dark: #121a18;
+  --color-brand-navy: #1a2421;
+  --color-primary: #88cfb1;
+  --color-primary-hover: #a4dec4;
+  --color-primary-light: #263e34;
   --color-accent-cyan: #06b6d4;
   
   /* Màu chữ và nền (Dark theme mặc định đồng bộ phong cách Auth) */
-  --color-text-main: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-text-subtle: #64748b;
-  --color-bg-page: #050911;
-  --color-bg-surface: #0a1120;
-  --color-bg-subtle: #0f192d;
+  --color-text-main: #f2f5ef;
+  --color-text-muted: #b0beb6;
+  --color-text-subtle: #9caea3;
+  --color-bg-page: #121a18;
+  --color-bg-surface: #1a2421;
+  --color-bg-subtle: #202e28;
   --color-border: rgba(255, 255, 255, 0.08);
   --color-border-hover: rgba(255, 255, 255, 0.16);
   
@@ -133,12 +134,12 @@ a:hover {
 .btn-primary {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 .btn-primary:hover:not(:disabled) {
   background-color: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 .btn-outline {
@@ -291,13 +292,7 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #050911;
-  background-image: 
-    radial-gradient(circle at 20% 15%, rgba(16, 185, 129, 0.11) 0%, transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(6, 182, 212, 0.10) 0%, transparent 45%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+  background: #14221c;
   padding: 2rem 1.5rem;
   box-sizing: border-box;
   color: #f1f5f9;
@@ -308,13 +303,10 @@ a:hover {
 .au-card {
   position: relative;
   width: 100%;
-  background: rgba(11, 19, 35, 0.84);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: #19251f;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 24px;
-  box-shadow: 0 25px 55px -12px rgba(0, 0, 0, 0.75),
-              0 0 30px rgba(16, 185, 129, 0.06);
+  box-shadow: 0 18px 64px -32px rgba(0, 0, 0, 0.65);
   padding: 2.25rem 2rem;
   box-sizing: border-box;
   overflow: hidden;
@@ -326,14 +318,26 @@ a:hover {
   top: 0;
   left: 0;
   right: 0;
-  height: 3.5px;
-  background: linear-gradient(90deg, #10b981 0%, #06b6d4 100%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #a3c5a6, transparent);
 }
 
 /* Độ rộng riêng biệt theo từng loại form */
 .au-card-login {
   max-width: 450px;
 }
+
+@media (min-width: 800px) {
+  .au-page-wrapper {
+    justify-content: flex-start;
+    padding-inline: clamp(2rem, 9vw, 11rem);
+    background-image: linear-gradient(90deg, rgba(17, 34, 24, .74), transparent 85%), url('../assets/courtyard-dusk.webp');
+    background-size: cover;
+    background-position: center;
+  }
+}
+
+[data-high-contrast="true"] .au-page-wrapper { background-image: none; }
 
 .au-card-register {
   max-width: 500px;
@@ -361,24 +365,23 @@ a:hover {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+  background: #516b5b;
   padding: 1.5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
   flex-shrink: 0;
 }
 
 .au-brand-badge-inner {
   width: 100%;
   height: 100%;
-  background: #0a1120;
+  background: #253b2f;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #10b981;
+  color: #c4e6cb;
 }
 
 .au-brand-badge-inner svg {
@@ -394,7 +397,7 @@ a:hover {
 }
 
 .au-brand-accent {
-  color: #10b981;
+  color: #a3d2b4;
 }
 
 /* Tiêu đề chính */
@@ -468,15 +471,15 @@ a:hover {
   font-size: 16px;
   font-family: inherit;
   color: #ffffff;
-  background: rgba(10, 17, 32, 0.9);
-  border: 1.5px solid rgba(51, 65, 85, 0.8);
+  background: #111d17;
+  border: 1px solid #597063;
   border-radius: 12px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   box-sizing: border-box;
 }
 
 .au-input::placeholder {
-  color: #64748b;
+  color: #9baea2;
   font-size: 0.9rem;
 }
 
@@ -484,7 +487,7 @@ a:hover {
   outline: none;
   border-color: #10b981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-  background: rgba(10, 17, 32, 1);
+  background: #111d17;
 }
 
 .au-input.au-input-error {
@@ -717,15 +720,15 @@ a:hover {
 }
 
 .au-btn-primary {
-  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
-  color: #050911;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+  background: #b9dec4;
+  color: #15261b;
+  box-shadow: none;
 }
 
 .au-btn-primary:hover:not(:disabled) {
   opacity: 0.94;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+  box-shadow: none;
 }
 
 .au-btn-primary:active:not(:disabled) {
@@ -807,19 +810,18 @@ a:hover {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+  background: var(--color-border);
   padding: 1.5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
   flex-shrink: 0;
 }
 
 .brand-badge-inner {
   width: 100%;
   height: 100%;
-  background: var(--color-bg-surface);
+  background: var(--color-primary-light);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -924,7 +926,7 @@ a:hover {
 
 .lang-toggle-btn.active {
   background-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 /* ==========================================================================
@@ -1147,12 +1149,27 @@ a:hover {
 }
 
 .sidebar-nav {
-  padding: 1rem 0.75rem;
+  padding: 1.25rem .9rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   overflow-y: auto;
 }
+
+.skip-content {
+  position: fixed;
+  top: .5rem;
+  left: .5rem;
+  z-index: 500;
+  transform: translateY(-160%);
+  background: var(--color-bg-surface);
+  color: var(--color-text-main);
+  border: 2px solid var(--color-primary);
+  border-radius: .5rem;
+  padding: .65rem 1rem;
+}
+.skip-content:focus { transform: none; }
+.sidebar-nav > .nav-section-title:first-child { margin-top: 0; }
 
 .nav-section-title {
   font-size: 0.72rem;
@@ -1173,7 +1190,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
+  padding: 0.7rem 0.85rem;
   border-radius: 10px;
   text-decoration: none;
   color: var(--color-text-muted);
@@ -1362,7 +1379,7 @@ a:hover {
 .overview-page {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: clamp(1rem, 2vw, 1.5rem);
 }
 
 .overview-header {
@@ -2033,11 +2050,12 @@ a:hover {
 
 /* 1. Theme sáng (Light Theme) - Soft mint dashboard hiện đại, dịu mắt */
 [data-theme="light"] {
+  --color-on-primary: #fff;
   --color-brand-dark: #f0f7f4;
   --color-brand-navy: #ffffff;
-  --color-primary: #087F5B;
-  --color-primary-hover: #066649;
-  --color-primary-light: #DDF3E8;
+  --color-primary: #22634b;
+  --color-primary-hover: #184f3b;
+  --color-primary-light: #e3efe6;
   --color-primary-subtle: #E5F3EC;
   --color-accent-cyan: #099268;
 
@@ -2059,14 +2077,14 @@ a:hover {
   --status-info-text: #0369a1;
   --status-neutral-text: #334155;
 
-  --color-text-main: #243B36;
-  --color-text-muted: #5B7069;
-  --color-text-subtle: #7A928B;
-  --color-bg-page: #EFF5F3;
+  --color-text-main: #202d25;
+  --color-text-muted: #526359;
+  --color-text-subtle: #617064;
+  --color-bg-page: #f4f5ef;
   --color-bg-surface: #FFFFFF;
-  --color-bg-subtle: #F6FAF8;
+  --color-bg-subtle: #f5f7f2;
   --color-bg-highlight: #E5F3EC;
-  --color-border: #D8E5DF;
+  --color-border: #dce3da;
   --color-border-hover: #B0C8BE;
 
   --shadow-sm: 0 1px 3px rgba(36, 59, 54, 0.04);
@@ -2077,19 +2095,19 @@ a:hover {
 
 /* Theme tối (Dark Theme - củng cố thuộc tính HTML) */
 [data-theme="dark"] {
-  --color-brand-dark: #050911;
-  --color-brand-navy: #0a1120;
-  --color-primary: #10b981;
-  --color-primary-hover: #059669;
-  --color-primary-light: rgba(16, 185, 129, 0.14);
+  --color-brand-dark: #121a18;
+  --color-brand-navy: #1a2421;
+  --color-primary: #88cfb1;
+  --color-primary-hover: #a4dec4;
+  --color-primary-light: #263e34;
   --color-accent-cyan: #06b6d4;
 
-  --color-text-main: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-text-subtle: #64748b;
-  --color-bg-page: #050911;
-  --color-bg-surface: #0a1120;
-  --color-bg-subtle: #0f192d;
+  --color-text-main: #f2f5ef;
+  --color-text-muted: #b0beb6;
+  --color-text-subtle: #9caea3;
+  --color-bg-page: #121a18;
+  --color-bg-surface: #1a2421;
+  --color-bg-subtle: #202e28;
   --color-border: rgba(255, 255, 255, 0.08);
   --color-border-hover: rgba(255, 255, 255, 0.16);
 }
@@ -2409,7 +2427,7 @@ a:hover {
   padding: 0.9rem 1rem;
   margin-bottom: 1rem;
   display: grid;
-  grid-template-columns: minmax(130px, auto) minmax(220px, 360px);
+  grid-template-columns: 1fr minmax(220px, 360px);
   align-items: center;
   gap: 0.9rem;
 }
@@ -4544,7 +4562,7 @@ a:hover {
   font-weight: 700;
   padding: 3px 10px;
   background-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-primary);
   border-radius: 12px;
 }
 
@@ -4786,6 +4804,13 @@ a:hover {
 .overview-card {
   padding: 1.25rem;
 }
+
+.settings-section-picker,
+.settings-card,
+.security-card {
+  border-radius: 1rem;
+}
+
 
 .form-control,
 .settings-select {

@@ -1,8 +1,8 @@
 import nodemailer from 'nodemailer';
 
 export function isEmailConfigured(env = process.env) {
-  return Boolean(env.SMTP_USER && env.SMTP_APP_PASSWORD && env.SMTP_FROM &&
-    !env.SMTP_USER.startsWith('your-') && !env.SMTP_APP_PASSWORD.startsWith('your-'));
+  return Boolean(env.SMTP_USER && (env.SMTP_PASSWORD || env.SMTP_APP_PASSWORD) && env.SMTP_FROM &&
+    !env.SMTP_USER.startsWith('your-') && !(env.SMTP_PASSWORD || env.SMTP_APP_PASSWORD).startsWith('your-'));
 }
 
 export function createEmailAdapter({
@@ -17,7 +17,8 @@ export function createEmailAdapter({
         host: env.SMTP_HOST || 'smtp.gmail.com',
         port: Number(env.SMTP_PORT || 465),
         secure: Number(env.SMTP_PORT || 465) === 465,
-        auth: { user: env.SMTP_USER, pass: env.SMTP_APP_PASSWORD },
+        requireTLS: Number(env.SMTP_PORT || 465) !== 465,
+        auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD || env.SMTP_APP_PASSWORD },
         connectionTimeout: 10000,
         greetingTimeout: 10000,
         socketTimeout: 10000

@@ -20,9 +20,13 @@ export function createAlertGuidanceRouter({ auth = requireAuth } = {}) {
       let liveObservation = null;
 
       if (deviceId) {
-        const access = await getDeviceAccess(req.user._id, deviceId);
-        if (access.canView) {
-          liveObservation = await DeviceObservation.findOne({ deviceId })
+        const access = await getDeviceAccess(req.user._id, deviceId, 'history');
+        if (access.canView && access.device?.collectionEnabled !== false && access.device?.claimedAt) {
+          liveObservation = await DeviceObservation.findOne({
+            deviceId,
+            ownershipEpoch: access.device.ownershipEpoch,
+            observedAt: { $gte: access.device.claimedAt }
+          })
             .sort({ observedAt: -1, _id: -1 })
             .lean();
         }

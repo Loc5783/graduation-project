@@ -113,8 +113,8 @@ export function getActionGuidance(alertType, liveData = null) {
 
   return {
     ...guidance,
-    evidenceTimestamp: liveData?.observedAt || new Date().toISOString(),
+    evidenceTimestamp: liveData?.observedAt || null,
     liveDataEvidence: liveData?.data || null,
-    freshness: liveData?.fresh ? 'Trực tuyến (< 15 giây)' : 'Ngoại tuyến / Dữ liệu cũ'
+    freshness: liveData ? 'Số đo đã ghi nhận' : 'Chưa có số đo'
   };
 }

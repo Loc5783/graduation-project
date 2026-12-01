@@ -8,6 +8,12 @@ import { useLanguage } from '../../context/LanguageContext.jsx';
 import { deriveHubStatus } from '../../utils/hubStatusHelper.js';
 import { ClockIcon, CheckIcon, AlertTriangleIcon, AlertCircleIcon, SignalOffIcon, InfoIcon, ShieldCheckIcon } from './StatusIcons.jsx';
 import './ActiveIncidentsBanner.css';
+import AlertGuidanceModal from './AlertGuidanceModal.jsx';
+
+const INCIDENT_GUIDES = {
+  GAS_WARNING: 'gas_warning', POWER_OVERLOAD: 'power_overload', FORCED_OPEN: 'door_tamper',
+  TAMPER: 'door_tamper', WINDOW_ALARM: 'window_alarm', DEVICE_OFFLINE: 'device_offline', DEVICE_DISCONNECTED: 'device_offline', BIN_FULL: 'bin_full'
+};
 
 export default function ActiveIncidentsBanner() {
   const { lang } = useLanguage();
@@ -46,6 +52,7 @@ export default function ActiveIncidentsBanner() {
   const [fetchError, setFetchError] = useState(null);
   const [resolvingId, setResolvingId] = useState(null);
   const [showGuideMap, setShowGuideMap] = useState({});
+  const [selectedGuide, setSelectedGuide] = useState(null);
   const [actionNotice, setActionNotice] = useState('');
   const [noticeType, setNoticeType] = useState('info'); // 'info' | 'error' | 'success'
   const latestReqIdRef = useRef(0);
@@ -135,10 +142,6 @@ export default function ActiveIncidentsBanner() {
     }
   };
 
-  const toggleGuide = (id) => {
-    setShowGuideMap(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
   // 1. Khi đang tải ban đầu
   if (loading) {
     return (
@@ -155,6 +158,9 @@ export default function ActiveIncidentsBanner() {
   if (openIncidents.length > 0) {
     return (
       <div className="active-incidents-container" aria-label="Active Incidents">
+        {fetchError && <p className="incident-banner incident-stale" role="status">
+          {isEn ? 'The incident list could not be refreshed. Showing the last update.' : 'Chưa cập nhật được danh sách sự cố. Đang hiển thị lần tải gần nhất.'}
+        </p>}
         {actionNotice && (
           <div className={`incident-action-notice notice-${noticeType}`} role="status">
             {noticeType === 'success' ? <CheckIcon className="inline-icon" /> : noticeType === 'error' ? <AlertTriangleIcon className="inline-icon" /> : <InfoIcon className="inline-icon" />}
@@ -174,7 +180,9 @@ export default function ActiveIncidentsBanner() {
 
         {openIncidents.map(inc => {
           const isCritical = inc.severity === 'critical' || inc.severity === 'urgent';
-          const isGuideOpen = showGuideMap[inc.incidentId] ?? isCritical;
+          const isGasEmergency = inc.type === 'GAS_DANGER' || inc.type === 'GAS_LEAK';
+          const isGuideOpen = isGasEmergency && (showGuideMap[inc.incidentId] ?? true);
+          const guideType = INCIDENT_GUIDES[String(inc.type).toUpperCase()];
           // Kiểm tra quyền Owner thực tế: Chỉ chủ sở hữu thiết bị mới thấy nút resolve
           const isOwnerOfDevice = myDevices?.isOwner ? myDevices.isOwner(inc.deviceId) : false;
 
@@ -203,7 +211,7 @@ export default function ActiveIncidentsBanner() {
               </div>
 
               {/* Hướng dẫn an toàn khẩn cấp chuẩn hóa */}
-              {(inc.type === 'GAS_DANGER' || inc.type === 'GAS_LEAK' || isGuideOpen) && (
+              {isGuideOpen && (
                 <div className="incident-emergency-box">
                   <strong>{isEn ? 'Emergency Safety Procedure:' : 'Quy trình xử lý an toàn khẩn cấp:'}</strong>
                   <ol>
@@ -229,13 +237,17 @@ export default function ActiveIncidentsBanner() {
                 >
                   {isEn ? 'View Details' : 'Xem chi tiết'}
                 </Link>
-                <button
+                {(isGasEmergency || guideType) && <button
                   type="button"
                   className="btn btn-outline btn-sm incident-btn"
-                  onClick={() => toggleGuide(inc.incidentId)}
+                  aria-expanded={isGasEmergency ? isGuideOpen : undefined}
+                  aria-haspopup={guideType ? 'dialog' : undefined}
+                  onClick={() => isGasEmergency
+                    ? setShowGuideMap(prev => ({ ...prev, [inc.incidentId]: !isGuideOpen }))
+                    : setSelectedGuide({ deviceId: inc.deviceId, type: guideType })}
                 >
                   {isGuideOpen ? (isEn ? 'Hide Guide' : 'Ẩn hướng dẫn') : (isEn ? 'Safety Guide' : 'Xem hướng dẫn an toàn')}
-                </button>
+                </button>}
 
                 {/* NÚT RESOLVE CHỈ HIỂN THỊ VỚI CHỦ SỞ HỮU (OWNER) */}
                 {isOwnerOfDevice && (
@@ -254,6 +266,7 @@ export default function ActiveIncidentsBanner() {
             </div>
           );
         })}
+        {selectedGuide && <AlertGuidanceModal deviceId={selectedGuide.deviceId} alertType={selectedGuide.type} onClose={() => setSelectedGuide(null)} />}
       </div>
     );
   }
@@ -331,12 +344,12 @@ export default function ActiveIncidentsBanner() {
           <InfoIcon className="incident-icon" />
           <div className="incident-info">
             <h4 className="incident-title">
-              {isEn ? 'No Devices Connected' : 'Chưa có thiết bị kết nối'}
+              {isEn ? 'No sensor readings yet' : 'Chưa nhận được số đo từ thiết bị'}
             </h4>
             <p className="incident-desc">
               {isEn
-                ? 'Pair devices using their Claim Codes to begin monitoring safety status.'
-                : 'Hãy ghép nối thiết bị bằng Mã nhận thiết bị để bắt đầu giám sát trạng thái an toàn.'}
+                ? 'When a paired device sends a reading, its status will appear here.'
+                : 'Khi thiết bị đã ghép nối gửi số đo, trạng thái sẽ hiển thị ở đây.'}
             </p>
           </div>
         </div>
@@ -356,7 +369,21 @@ export default function ActiveIncidentsBanner() {
     );
   }
 
-  // 4. CHỈ KHI: Hub online + Telemetry tươi + Không có incident OPEN + Không có fetchError -> Báo an toàn!
+  const missingDevices = (myDevices?.devices || []).filter(device => !devices.some(live => live.id === device.id));
+  if (hubStatus.status === 'online' && (hubStatus.isStale || missingDevices.length || myDevices?.error)) {
+    return (
+      <div className="incident-banner incident-stale" role="status">
+        <div className="incident-banner-header">
+          <InfoIcon className="incident-icon" />
+          <div className="incident-info">
+            <h2 className="incident-title">{isEn ? 'Only part of the home has current readings' : 'Chỉ một phần thiết bị có dữ liệu mới'}</h2>
+            <p className="incident-desc">{isEn ? 'No open incidents were reported. Check each device’s latest reading below.' : 'Chưa ghi nhận sự cố đang mở. Xem trạng thái và lần cập nhật của từng thiết bị bên dưới.'}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (hubStatus.status === 'online' && openIncidents.length === 0 && !fetchError) {
     return (
       <div className="incident-banner incident-safe" role="status" aria-live="polite">
@@ -364,7 +391,7 @@ export default function ActiveIncidentsBanner() {
           <ShieldCheckIcon className="incident-icon" />
           <div className="incident-info">
             <h4 className="incident-title">
-              {isEn ? 'System Safe' : 'Hệ thống an toàn'}
+              {isEn ? 'No open incidents reported' : 'Chưa ghi nhận sự cố đang mở'}
             </h4>
             <p className="incident-desc">
               {isEn

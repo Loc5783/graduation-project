@@ -27,7 +27,6 @@ export default function DeviceGroupSection({
 
       {group.length > 0 ? (
         <>
-          <LiveDevicePanel allowedDeviceIds={group.map((device) => device.id)} />
           <div className="overview-device-grid overview-grid">
             {group.map((dev) => (
               <DeviceStatusCard
@@ -43,6 +42,10 @@ export default function DeviceGroupSection({
               />
             ))}
           </div>
+          <details className="device-readings">
+            <summary>{isEn ? 'View sensor readings' : 'Xem số đo từ thiết bị'}</summary>
+            <LiveDevicePanel allowedDeviceIds={group.map((device) => device.id)} />
+          </details>
         </>
       ) : (
         <p className="overview-group-empty">

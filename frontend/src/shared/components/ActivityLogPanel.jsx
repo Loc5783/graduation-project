@@ -137,7 +137,7 @@ export default function ActivityLogPanel({ deviceId, autoLoad = false }) {
                               {item.browserLabel ? ` (${item.browserLabel})` : ''}
                             </span>
                             <span className="activity-log-meta-tag activity-ip-tag" title="Địa chỉ IP đã được che bớt để bảo vệ riêng tư">
-                              🌐 {item.ipMasked || '192.168.1.***'}
+                              🌐 {item.ipMasked || '—'}
                             </span>
                             {item.detail && (
                               <span className="activity-log-meta-tag">

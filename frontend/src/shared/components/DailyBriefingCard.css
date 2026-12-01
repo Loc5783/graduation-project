@@ -231,7 +231,6 @@
   border-radius: 8px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-subtle);
-  cursor: pointer;
   transition: all var(--transition-fast);
   animation: shpFadeInUp 0.3s ease-out both;
 }

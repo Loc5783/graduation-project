@@ -1,5 +1,9 @@
 # Smart Home Privacy Dashboard
 
+[Hướng dẫn chạy web và sử dụng bằng tiếng Việt](docs/run-local.md)
+
+Hướng dẫn cấu hình xác thực hai bước, khôi phục mật khẩu, phiên và triển khai: [AUTH-SECURITY-DEPLOYMENT](docs/AUTH-SECURITY-DEPLOYMENT.md). MongoDB cần chạy replica set để hỗ trợ giao dịch của chức năng xử lý sự cố.
+
 Dự án bảng điều khiển quyền riêng tư cho nhà thông minh (**Smart Home Privacy Dashboard**), phát triển bằng **React 18**, **React Router 6**, **JavaScript** (ESM), **CSS thuần** (không dùng thư viện UI bên ngoài), cùng với **Node.js + Express** và **MongoDB** làm backend xác thực phiên an toàn (Session-based Authentication qua HttpOnly cookie).
 
 ---

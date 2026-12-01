@@ -10,6 +10,7 @@ import HouseModeSelector from '../shared/components/HouseModeSelector.jsx';
 import AiAnomalyCard from '../shared/components/AiAnomalyCard.jsx';
 import ActiveIncidentsBanner from '../shared/components/ActiveIncidentsBanner.jsx';
 import HubStatusIndicator from '../shared/components/HubStatusIndicator.jsx';
+import { HomeIcon } from '../shared/components/StatusIcons.jsx';
 import DeviceGroupSection from './overview/DeviceGroupSection.jsx';
 import './Overview.css';
 
@@ -23,6 +24,7 @@ export default function Overview() {
     ? myDevices.devices
     : deviceConfigs.map((c) => ({ id: c.id, code: c.id, access: 'owner' }));
   const loading = hasMyDevicesProvider ? myDevices.loading : false;
+  const listUnavailable = hasMyDevicesProvider && Boolean(myDevices.error);
   const { ownedDevices, sharedDevices } = partitionDevicesByAccess(devices);
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
 
@@ -30,17 +32,19 @@ export default function Overview() {
     <div className="overview-page">
       <header className="overview-header">
         <div className="overview-header-main">
+          <HubStatusIndicator className="overview-hub-status" />
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <h1 className="overview-title">{t('overview_title')}</h1>
-              <HubStatusIndicator />
-            </div>
+            <h1 className="overview-title">{t('overview_title')}</h1>
             <p className="overview-subtitle">
-              {devices.length === 0
+              {listUnavailable
+                ? (isEn ? 'Your device list could not be updated.' : 'Chưa cập nhật được danh sách thiết bị của bạn.')
+                : loading && devices.length === 0
+                ? (isEn ? 'Loading your devices…' : 'Đang tải thiết bị…')
+                : devices.length === 0
                 ? (isEn ? 'No devices in your home yet.' : 'Chưa có thiết bị nào trong nhà bạn.')
                 : (isEn
-                  ? `Monitor and manage privacy data for ${devices.length} device${devices.length === 1 ? '' : 's'} in your home.`
-                  : `Theo dõi và quản lý dữ liệu riêng tư của ${devices.length} thiết bị trong nhà bạn.`)}
+                  ? `Review alerts and recent activity from ${devices.length} device${devices.length === 1 ? '' : 's'} you can view.`
+                  : `Xem cảnh báo và hoạt động gần đây của ${devices.length} thiết bị bạn có quyền theo dõi.`)}
             </p>
           </div>
           <button
@@ -54,8 +58,16 @@ export default function Overview() {
       </header>
 
       <ActiveIncidentsBanner />
-      <DailyBriefingCard />
-      <HouseModeSelector />
+      {listUnavailable && (
+        <div className="alert alert-warning" role="alert">
+          <span>{isEn ? 'Device access could not be confirmed.' : 'Chưa xác nhận được quyền truy cập thiết bị.'}</span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={myDevices.refreshDevices}>{isEn ? 'Try again' : 'Thử lại'}</button>
+        </div>
+      )}
+      <div className="overview-briefing-grid">
+        <DailyBriefingCard />
+        <HouseModeSelector />
+      </div>
 
       {loading && devices.length === 0 && (
         <div className="overview-loading-state" role="status">
@@ -64,10 +76,10 @@ export default function Overview() {
         </div>
       )}
 
-      {!loading && devices.length === 0 && (
+      {!loading && !listUnavailable && devices.length === 0 && (
         <section className="overview-empty-state" aria-label={isEn ? 'No devices' : 'Chưa có thiết bị'}>
           <div className="empty-state-card">
-            <div className="empty-state-icon" aria-hidden="true">📡</div>
+            <div className="empty-state-icon" aria-hidden="true"><HomeIcon /></div>
             <h2 className="empty-state-title">
               {isEn ? 'No devices in your home yet' : 'Chưa có thiết bị nào trong nhà của bạn'}
             </h2>
@@ -87,7 +99,7 @@ export default function Overview() {
         </section>
       )}
 
-      {devices.length > 0 && (
+      {!listUnavailable && devices.length > 0 && (
         <div className="overview-device-groups">
           <DeviceGroupSection
             group={ownedDevices}

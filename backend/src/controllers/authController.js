@@ -1,3 +1,6 @@
+import { sessionCookieOptions } from '../config/sessionCookie.js';
+import { issueChallenge } from '../services/securityChallenge.js';
+import { requiredTwoFactor } from '../services/securityPolicy.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
@@ -280,98 +283,11 @@ export async function login(req, res, next) {
       return res.status(403).json({ success: false, code: 'ACCOUNT_LOCKED', message: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.' });
     }
 
-    // Tái tạo session ID mới (Regenerate session) để ngăn chặn Session Fixation
-    req.session.regenerate(async (err) => {
-      if (err) {
-        return next(err);
-      }
-
-      req.session.userId = user._id.toString();
-      req.session.authVersion = typeof user.authVersion === 'number' ? user.authVersion : 0;
-
-      // Cấu hình thời hạn phiên: 14 ngày nếu ghi nhớ, mặc định 1 ngày
-      const maxAge = isRemember ? 14 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
-      req.session.cookie.maxAge = maxAge;
-
-      // Sinh mã quản lý phiên công khai (Public Session ID)
-      const publicSessionId = crypto.randomUUID();
-      req.session.managedSessionId = publicSessionId;
-
-      // Trích xuất thông tin thiết bị và trình duyệt từ User-Agent
-      const { deviceLabel, browserLabel } = parseUserAgent(req.headers['user-agent']);
-      const now = new Date();
-      const expiresAt = new Date(now.getTime() + maxAge);
-
-      // Lưu bản ghi metadata phiên vào UserSession (Session Registry)
-      try {
-        await UserSession.create({
-          sessionId: publicSessionId,
-          userId: user._id,
-          sessionStoreId: req.sessionID,
-          authVersion: req.session.authVersion,
-          deviceLabel,
-          browserLabel,
-          createdAt: now,
-          lastActiveAt: now,
-          expiresAt,
-          isRevoked: false
-        });
-      } catch (metaErr) {
-        console.error('[Session Error] Lỗi lưu metadata phiên mới khi đăng nhập:', metaErr.message);
-        if (req.session) {
-          try {
-            req.session.destroy(() => {});
-          } catch {
-            // ignore
-          }
-        }
-        res.clearCookie('shp_sid', {
-          path: '/',
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production'
-        });
-        return next(metaErr);
-      }
-
-      // Lưu phiên vào MongoDB store trước khi gửi phản hồi cho client
-      req.session.save(async (saveErr) => {
-        if (saveErr) {
-          // Nếu lưu store thất bại, dọn dẹp bản ghi metadata vừa tạo để không tồn tại phiên ma
-          try {
-            await UserSession.deleteOne({ sessionId: publicSessionId });
-          } catch {
-            // ignore
-          }
-          return next(saveErr);
-        }
-
-        await recordActivity({ action: 'LOGIN_SUCCESS', actorId: user._id, ownerId: user._id, deviceLabel, browserLabel });
-        try {
-          const sharedDevices = await RegisteredDevice.find({ viewerUserIds: user._id, ownerUserId: { $ne: null } })
-            .select('deviceId ownerUserId ownershipEpoch').lean();
-          for (const device of sharedDevices) {
-            await recordActivity({ action: 'SHARED_VIEWER_LOGIN', actorId: user._id, ownerId: device.ownerUserId,
-              deviceId: device.deviceId, ownershipEpoch: device.ownershipEpoch, deviceLabel, browserLabel });
-          }
-        } catch (error) {
-          console.error('[ActivityLog] Không thể ghi đăng nhập của người được chia sẻ:', error.message);
-        }
-        return res.status(200).json({
-          success: true,
-          message: 'Đăng nhập thành công.',
-          data: {
-            user: {
-              id: user._id.toString(),
-              name: user.name,
-              email: user.email,
-              role: user.role,
-              owned: user.owned
-            }
-          }
-        });
-      });
-    });
+    if (requiredTwoFactor() || user.twoFactorEnabled) {
+      const challenge = await issueChallenge(user, 'login', isRemember);
+      return res.status(202).json({ success: true, code: 'TWO_FACTOR_REQUIRED', data: challenge });
+    }
+    return completeLogin(req, res, next, user, isRemember);
   } catch (error) {
     next(error);
   }
@@ -403,12 +319,7 @@ export async function me(req, res) {
  * - Xóa cookie shp_sid với đúng các thuộc tính bảo mật
  */
 export async function logout(req, res) {
-  const cookieOptions = {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production'
-  };
+  const cookieOptions = sessionCookieOptions();
 
   if (!req.session) {
     res.clearCookie('shp_sid', cookieOptions);
@@ -456,4 +367,96 @@ export async function logout(req, res) {
       message: 'Đã đăng xuất thành công.'
     });
   });
+}
+
+export function completeLogin(req, res, next, user, isRemember, secondFactorVerified = false) {
+    // Tái tạo session ID mới (Regenerate session) để ngăn chặn Session Fixation
+    req.session.regenerate(async (err) => {
+      if (err) {
+        return next(err);
+      }
+
+      req.session.userId = user._id.toString();
+      req.session.lastUserActivityAt = Date.now();
+      req.session.secondFactorVerified = secondFactorVerified;
+      req.session.authVersion = typeof user.authVersion === 'number' ? user.authVersion : 0;
+
+      // Cấu hình thời hạn phiên: 14 ngày nếu ghi nhớ, mặc định 1 ngày
+      const maxAge = isRemember ? 14 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+      req.session.cookie.maxAge = maxAge;
+
+      // Sinh mã quản lý phiên công khai (Public Session ID)
+      const publicSessionId = crypto.randomUUID();
+      req.session.managedSessionId = publicSessionId;
+
+      // Trích xuất thông tin thiết bị và trình duyệt từ User-Agent
+      const { deviceLabel, browserLabel } = parseUserAgent(req.headers['user-agent']);
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + maxAge);
+
+      // Lưu bản ghi metadata phiên vào UserSession (Session Registry)
+      try {
+        await UserSession.create({
+          sessionId: publicSessionId,
+          userId: user._id,
+          sessionStoreId: req.sessionID,
+          authVersion: req.session.authVersion,
+          deviceLabel,
+          browserLabel,
+          createdAt: now,
+          lastActiveAt: now,
+          expiresAt,
+          isRevoked: false
+        });
+      } catch (metaErr) {
+        console.error('[Session Error] Lỗi lưu metadata phiên mới khi đăng nhập:', metaErr.message);
+        if (req.session) {
+          try {
+            req.session.destroy(() => {});
+          } catch {
+            // ignore
+          }
+        }
+        res.clearCookie('shp_sid', sessionCookieOptions());
+        return next(metaErr);
+      }
+
+      // Lưu phiên vào MongoDB store trước khi gửi phản hồi cho client
+      req.session.save(async (saveErr) => {
+        if (saveErr) {
+          // Nếu lưu store thất bại, dọn dẹp bản ghi metadata vừa tạo để không tồn tại phiên ma
+          try {
+            await UserSession.deleteOne({ sessionId: publicSessionId });
+          } catch {
+            // ignore
+          }
+          return next(saveErr);
+        }
+
+        await recordActivity({ action: 'LOGIN_SUCCESS', actorId: user._id, ownerId: user._id, deviceLabel, browserLabel });
+        try {
+          const sharedDevices = await RegisteredDevice.find({ viewerUserIds: user._id, ownerUserId: { $ne: null } })
+            .select('deviceId ownerUserId ownershipEpoch').lean();
+          for (const device of sharedDevices) {
+            await recordActivity({ action: 'SHARED_VIEWER_LOGIN', actorId: user._id, ownerId: device.ownerUserId,
+              deviceId: device.deviceId, ownershipEpoch: device.ownershipEpoch, deviceLabel, browserLabel });
+          }
+        } catch (error) {
+          console.error('[ActivityLog] Không thể ghi đăng nhập của người được chia sẻ:', error.message);
+        }
+        return res.status(200).json({
+          success: true,
+          message: 'Đăng nhập thành công.',
+          data: {
+            user: {
+              id: user._id.toString(),
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              owned: user.owned
+            }
+          }
+        });
+      });
+    });
 }

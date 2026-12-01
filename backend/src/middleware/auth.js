@@ -1,14 +1,11 @@
+import { sessionCookieOptions } from '../config/sessionCookie.js';
+import { idleTimeoutMs, requiredTwoFactor } from '../services/securityPolicy.js';
 import crypto from 'crypto';
 import User from '../models/User.js';
 import UserSession from '../models/UserSession.js';
 import parseUserAgent from '../utils/userAgentParser.js';
 
-const COOKIE_OPTIONS = {
-  path: '/',
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production'
-};
+const COOKIE_OPTIONS = sessionCookieOptions();
 
 /**
  * Xác minh tính hợp lệ toàn diện của bản ghi metadata phiên (UserSession registry).
@@ -98,6 +95,15 @@ export async function requireAuth(req, res, next) {
       });
     }
 
+    const lastActivity = req.session.lastUserActivityAt;
+    if (lastActivity && Date.now() - lastActivity >= idleTimeoutMs()) {
+      await UserSession.updateOne({ sessionStoreId: req.sessionID }, { $set: { isRevoked: true, revokedAt: new Date() } });
+      await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
+      res.clearCookie('shp_sid', COOKIE_OPTIONS);
+      return res.status(401).json({ success: false, code: 'SESSION_IDLE', message: 'Phiên đã hết hạn do không hoạt động.' });
+    }
+    // Legacy sessions start their idle window once; background polling never renews it.
+    if (!lastActivity) req.session.lastUserActivityAt = Date.now();
     const user = await User.findById(req.session.userId);
     if (!user) {
       // Hủy session và xóa cookie nếu người dùng không còn trong database
@@ -110,6 +116,12 @@ export async function requireAuth(req, res, next) {
         code: 'UNAUTHORIZED',
         message: 'Người dùng không tồn tại hoặc tài khoản đã bị xóa.'
       });
+    }
+
+    if ((requiredTwoFactor() || user.twoFactorEnabled) && !req.session.secondFactorVerified) {
+      req.session.destroy(() => {});
+      res.clearCookie('shp_sid', COOKIE_OPTIONS);
+      return res.status(401).json({ success: false, code: 'TWO_FACTOR_REQUIRED', message: 'Vui lòng đăng nhập lại và xác thực hai bước.' });
     }
 
     if (user.isLocked === true) {

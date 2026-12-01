@@ -101,3 +101,7 @@
 .device-data-inventory li { padding: 0.35rem 0.6rem; background: var(--color-bg-subtle); border-radius: 999px; font-size: 0.85rem; }
 .device-collection-paused h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
 .device-collection-paused p { margin: 0; color: var(--color-text-muted); }
+.device-task-title { font-size: clamp(1.5rem, 3vw, 2.15rem); margin-bottom: .75rem; overflow-wrap: anywhere; }
+.device-task-nav { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-bottom: 1rem; }
+.device-task-nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
+.device-guard-container [id^="device-"] { scroll-margin-top: 1rem; }

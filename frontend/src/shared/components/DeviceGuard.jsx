@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../context/AuthContext.jsx';
-import { useLanguage } from '../../context/LanguageContext.jsx';
+import { getDeviceDisplayName, useLanguage } from '../../context/LanguageContext.jsx';
 import { useMyDevices } from '../../context/MyDevicesContext.jsx';
 import DeviceShareManager from './DeviceShareManager.jsx';
 import DevicePrivacyCard from './DevicePrivacyCard.jsx';
@@ -11,7 +11,7 @@ import './DeviceGuard.css';
 import { DEVICE_FIELD_LABELS } from './LiveDevicePanel.jsx';
 
 export default function DeviceGuard({ deviceId, children }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const isEn = lang === 'en';
   const { currentUser, handleUnauthorized } = useAuthContext();
   const myDevices = useMyDevices();
@@ -150,6 +150,19 @@ export default function DeviceGuard({ deviceId, children }) {
 
   const currentAccess = getDeviceAccess(deviceId);
 
+  if (myDevices.error) {
+    return (
+      <div className="device-guard-unauthorized" role="alert">
+        <div className="unauthorized-card">
+          <h2>{isEn ? 'Device access could not be checked' : 'Chưa kiểm tra được quyền truy cập'}</h2>
+          <button type="button" className="btn btn-primary" onClick={myDevices.refreshDevices}>
+            {isEn ? 'Try again' : 'Thử lại'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentAccess) {
     return (
       <div className="device-guard-unauthorized" role="alert">
@@ -178,6 +191,7 @@ export default function DeviceGuard({ deviceId, children }) {
 
   return (
     <div className={`device-guard-container access-${currentAccess}`}>
+      <h1 className="device-task-title">{currentDevice?.customName || (deviceId === 'smart-bin' ? t('nav_smart_bin') : getDeviceDisplayName(deviceId, t, deviceId))}</h1>
       {/* Thanh hiển thị quyền truy cập */}
       <div className="device-access-banner" role="status">
         <span className={`access-pill ${isDeviceOwner ? 'access-pill-owner' : 'access-pill-viewer'}`}>
@@ -194,29 +208,40 @@ export default function DeviceGuard({ deviceId, children }) {
         )}
       </div>
 
-      {!isDeviceOwner && <details className="device-data-inventory">
-        <summary>{isEn ? 'Data this device can collect' : 'Thiết bị này có thể thu thập dữ liệu gì?'}</summary>
-        <ul>{(currentDevice?.collectedFields || []).map(field => <li key={field}>{DEVICE_FIELD_LABELS[field]?.[isEn ? 1 : 0] || field}</li>)}</ul>
-      </details>}
+      <nav className="device-task-nav" aria-label={isEn ? 'On this device' : 'Nội dung của thiết bị'}>
+        <a href="#device-status">{isEn ? 'Status & history' : 'Trạng thái và lịch sử'}</a>
+        <a href="#device-privacy">{isEn ? 'Who can see my data?' : 'Ai xem được dữ liệu?'}</a>
+        <a href="#device-maintenance">{isEn ? 'Maintenance' : 'Sổ bảo trì'}</a>
+        {isDeviceOwner && <a href="#device-sharing">{isEn ? 'Manage sharing & collection' : 'Quản lý chia sẻ và thu thập'}</a>}
+      </nav>
+      <div id="device-status" tabIndex={-1}>
+        {/* Nội dung module thiết bị */}
+        {collectionPaused || oldPlugBrokerHistory ? <div className="device-collection-paused" role="status">
+          <h2>{oldPlugBrokerHistory
+            ? (isEn ? 'Readings unavailable after ownership transfer' : 'Chưa có dữ liệu riêng sau khi đổi chủ')
+            : (isEn ? 'Data collection is paused' : 'Đã tắt thu thập dữ liệu')}</h2>
+          <p>{oldPlugBrokerHistory ? (isEn ? 'Readings will be available when this plug has a connection dedicated to its current owner.'
+            : 'Số đo sẽ hiển thị khi ổ cắm có kết nối riêng cho chủ sở hữu hiện tại.')
+            : (isEn ? 'The owner can resume collection under sharing and collection.'
+              : 'Chủ sở hữu có thể bật lại trong mục quản lý chia sẻ và thu thập.')}</p>
+        </div> : <div className="device-module-content">{children}</div>}
+      </div>
 
-      {/* Nội dung module thiết bị */}
-      {collectionPaused || oldPlugBrokerHistory ? <div className="device-collection-paused" role="status">
-        <h2>{isEn ? 'Data collection is paused' : 'Đã tắt thu thập dữ liệu'}</h2>
-        <p>{oldPlugBrokerHistory ? (isEn ? 'This public MQTT topic has no ownership boundary. The module is hidden after a transfer until it uses a new authenticated topic.'
-          : 'Topic MQTT công khai chưa phân biệt chủ cũ và chủ mới. Module được ẩn sau khi đổi chủ cho đến khi chuyển sang topic mới có xác thực.')
-          : (isEn ? 'Live readings and history are hidden. The owner can turn collection back on below.'
-            : 'Số đo trực tiếp và lịch sử đang được ẩn. Chủ sở hữu có thể bật lại ở phần quản lý bên dưới.')}</p>
-      </div> : <div className="device-module-content">{children}</div>}
+      <div id="device-privacy" tabIndex={-1}>
+        {!isDeviceOwner && <details className="device-data-inventory">
+          <summary>{isEn ? 'Data this device can collect' : 'Thiết bị này có thể thu thập dữ liệu gì?'}</summary>
+          <ul>{(currentDevice?.collectedFields || []).map(field => <li key={field}>{DEVICE_FIELD_LABELS[field]?.[isEn ? 1 : 0] || field}</li>)}</ul>
+        </details>}
 
-      {/* Bảng Quyền riêng tư minh bạch trên từng thiết bị */}
-      <DevicePrivacyCard deviceId={deviceId} />
+        <DevicePrivacyCard deviceId={deviceId} />
+      </div>
 
       {/* Sổ bảo trì & cấp quyền truy cập theo nhu cầu */}
-      <MaintenanceLogPanel deviceId={deviceId} />
+      <div id="device-maintenance" tabIndex={-1}><MaintenanceLogPanel deviceId={deviceId} /></div>
 
       {/* Khu vực chia sẻ thiết bị (Chỉ hiển thị cho chủ sở hữu) */}
       {isDeviceOwner && (
-        <section className="device-owner-share-section" aria-label={isEn ? 'Device sharing' : 'Chia sẻ thiết bị'}>
+        <section className="device-owner-share-section" id="device-sharing" tabIndex={-1} aria-label={isEn ? 'Device sharing' : 'Chia sẻ thiết bị'}>
           <DeviceShareManager deviceId={deviceId} isOwner={true} />
         </section>
       )}

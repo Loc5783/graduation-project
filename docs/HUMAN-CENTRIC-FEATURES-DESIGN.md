@@ -17,6 +17,18 @@ Tài liệu thiết kế kiến trúc và hợp đồng kỹ thuật cho 5 phân
 
 ---
 
+### Luồng sử dụng trên web
+
+| Việc người trong nhà cần làm | Đường đi trong giao diện |
+| --- | --- |
+| Kiểm tra tình hình khi mở web | Mở Tổng quan. Sự cố đang mở xuất hiện trước bản tin và chế độ sinh hoạt. Khi dữ liệu chỉ cập nhật một phần, trang ghi rõ giới hạn đó. |
+| Hiểu vì sao có cảnh báo | Mở hướng dẫn của sự cố hoặc mở **Xem số đo từ thiết bị**. Nút **Tôi cần làm gì?** phụ thuộc vào số đo và trạng thái thiết bị. |
+| Kiểm tra ai xem được dữ liệu | Mở thiết bị, chọn **Ai xem được dữ liệu?**. Chủ sở hữu có thêm lối vào **Quản lý chia sẻ và thu thập**. |
+| Theo dõi sửa chữa | Mở **Sổ bảo trì** ngay trong trang thiết bị liên quan. |
+| Điều chỉnh thông báo hoặc bảo vệ tài khoản | Đi từ hộp thông báo tới tùy chọn nhận thông báo, hoặc từ nhật ký phiên tới cài đặt bảo mật. |
+
+Các luồng trên dùng sáu mô-đun thiết bị hiện có. Kiểm thử bằng dữ liệu mẫu xác nhận đường đi trên web. Việc đánh giá người dùng có hiểu và hoàn thành tác vụ dễ hơn cần một buổi thử với người tham gia.
+
 ## 2. Mô Hình Dữ Liệu & Phân Quyền (Access Control Contract)
 
 1. **Owner (Chủ sở hữu thiết bị):**

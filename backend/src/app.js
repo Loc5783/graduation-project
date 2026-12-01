@@ -1,3 +1,5 @@
+import { sessionCookieOptions } from './config/sessionCookie.js';
+import { idleTimeoutMs } from './services/securityPolicy.js';
 import express from 'express';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
@@ -27,6 +29,8 @@ const releaseApkPath = path.resolve(__dirname, '../../mobile/android/app/build/o
  */
 export async function createApp(options = {}) {
   const app = express();
+  idleTimeoutMs();
+  app.use((req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
   const rawTrustProxy = options.trustProxy !== undefined
     ? options.trustProxy
@@ -35,7 +39,7 @@ export async function createApp(options = {}) {
   app.set('trust proxy', parsedTrustProxy);
 
   const sessionSecret = options.sessionSecret || process.env.SESSION_SECRET;
-  if (!sessionSecret) {
+  if (!sessionSecret || (process.env.NODE_ENV === 'production' && sessionSecret.length < 32)) {
     throw new Error('Thiếu cấu hình SESSION_SECRET trong biến môi trường.');
   }
 
@@ -83,10 +87,7 @@ export async function createApp(options = {}) {
       saveUninitialized: false,
       store,
       cookie: {
-        httpOnly: true,
-        sameSite: 'lax',
-        path: '/',
-        secure: process.env.NODE_ENV === 'production',
+        ...sessionCookieOptions(),
         maxAge: 24 * 60 * 60 * 1000
       }
     })

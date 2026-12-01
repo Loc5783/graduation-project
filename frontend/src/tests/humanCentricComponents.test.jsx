@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { LanguageProvider } from '../context/LanguageContext.jsx';
 import DailyBriefingCard from '../shared/components/DailyBriefingCard.jsx';
 import HouseModeSelector from '../shared/components/HouseModeSelector.jsx';
+import LiveDevicePanel from '../shared/components/LiveDevicePanel.jsx';
+import { LiveDeviceContext } from '../context/LiveDeviceContext.jsx';
 import DevicePrivacyCard from '../shared/components/DevicePrivacyCard.jsx';
 import AlertGuidanceModal from '../shared/components/AlertGuidanceModal.jsx';
 import MaintenanceLogPanel from '../shared/components/MaintenanceLogPanel.jsx';
@@ -101,7 +103,7 @@ describe('Human-Centric Frontend Components', () => {
       );
     });
 
-    expect(container.textContent).toContain('Chế độ hoàn cảnh sống');
+    expect(container.textContent).toContain('Chế độ sinh hoạt');
 
     const buttons = container.querySelectorAll('.mode-btn');
     const awayBtn = Array.from(buttons).find((b) => b.textContent.includes('Đi vắng'));
@@ -113,6 +115,43 @@ describe('Human-Centric Frontend Components', () => {
 
     expect(updateSpy).toHaveBeenCalledWith('AWAY');
     expect(container.textContent).toContain('Người chỉ xem không được đổi chế độ.');
+  });
+
+  it('giữ chế độ chưa xác định khi lỗi mạng và cho phép tải lại ở quyền chỉ xem', async () => {
+    vi.spyOn(humanCentricService, 'getHouseMode')
+      .mockResolvedValueOnce({ success: false })
+      .mockResolvedValueOnce({ success: true, data: { currentMode: 'AWAY', canChange: false } });
+    await act(async () => root.render(<LanguageProvider><HouseModeSelector /></LanguageProvider>));
+    expect(container.querySelector('[role="radio"]')).toBeNull();
+    await act(async () => container.querySelector('button').click());
+    expect(container.querySelector('[aria-checked="true"]').textContent).toContain('Đi vắng');
+    expect([...container.querySelectorAll('[role="radio"]')].every(button => button.disabled)).toBe(true);
+  });
+
+  it.each([
+    ['smart-plug', { overload: false }, true, null],
+    ['smart-plug', { overload: true }, true, 'power_overload'],
+    ['environment-sensor', { alertLevel: 2, alertLevelText: 'DANGER' }, true, 'gas_danger'],
+    ['environment-sensor', { alertLevel: 3 }, false, 'device_offline'],
+    ['smart-speaker', {}, true, null]
+  ])('hướng dẫn dựa trên số đo của %s (%j, fresh=%s)', async (id, data, fresh, guide) => {
+    const getGuide = vi.spyOn(humanCentricService, 'getAlertGuidance').mockResolvedValue({ success: false });
+    vi.spyOn(humanCentricService, 'getEmergencyContacts').mockResolvedValue({ success: false });
+    await act(async () => root.render(
+      <LanguageProvider>
+        <LiveDeviceContext.Provider value={{ devices: [{ id, data, fresh }], error: false, loading: false }}>
+          <LiveDevicePanel deviceId={id} />
+        </LiveDeviceContext.Provider>
+      </LanguageProvider>
+    ));
+    const button = container.querySelector('.btn-live-guidance');
+    if (guide) {
+      await act(async () => button.click());
+      expect(getGuide).toHaveBeenCalledWith(guide, id);
+    } else {
+      expect(button).toBeNull();
+      expect(getGuide).not.toHaveBeenCalled();
+    }
   });
 
   // 3. DevicePrivacyCard

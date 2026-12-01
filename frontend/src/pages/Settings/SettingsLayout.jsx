@@ -41,7 +41,7 @@ export default function SettingsLayout() {
         >
           {visibleSections.map((section) => (
             <option key={section.id} value={section.id}>
-              {section.icon} {t(section.titleKey)}
+              {t(section.titleKey)}
             </option>
           ))}
         </select>

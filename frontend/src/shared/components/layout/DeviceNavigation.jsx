@@ -14,6 +14,16 @@ export default function DeviceNavigation({ myDevices, t, lang }) {
 
   const { ownedDevices, sharedDevices } = partitionDevicesByAccess(visibleDevices);
 
+  if (isProvided && (myDevices.error || (myDevices.loading && !visibleDevices.length))) {
+    return (
+      <div className="nav-section-title">
+        {myDevices.error
+          ? (lang === 'en' ? 'Device list unavailable' : 'Chưa tải được thiết bị')
+          : (lang === 'en' ? 'Loading devices…' : 'Đang tải thiết bị…')}
+      </div>
+    );
+  }
+
   const renderDeviceLinks = (group) =>
     NAVIGATION_DEVICES.filter((dev) => group.some((item) => item.id === dev.id)).map((dev) => {
       const paired = group.find((item) => item.id === dev.id);

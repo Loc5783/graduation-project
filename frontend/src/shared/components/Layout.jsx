@@ -43,6 +43,7 @@ export default function Layout() {
 
   return (
     <div className="app-layout">
+      <a className="skip-content" href="#app-content">{lang === 'en' ? 'Skip to content' : 'Chuyển đến nội dung'}</a>
       <AppSidebar
         isMobileMenuOpen={isMobileMenuOpen}
         onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
@@ -74,7 +75,7 @@ export default function Layout() {
           lang={lang}
         />
 
-        <main className="app-content">
+        <main className="app-content" id="app-content" tabIndex={-1}>
           {logoutNotice && (
             <div className="alert alert-danger logout-error-notice" role="alert">
               ⚠️ <strong>{t('err_logout_title')}</strong> {getErrorMessage(logoutNotice, t)}
