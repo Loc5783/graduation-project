@@ -26,6 +26,12 @@ const maintenanceRecordSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    // Epoch sở hữu của thiết bị tại thời điểm tạo phiếu. Phiếu chỉ còn hiệu lực khi
+    // thiết bị vẫn cùng chủ sở hữu và cùng epoch (đổi chủ/gỡ thiết bị => phiếu hết hiệu lực).
+    ownershipEpoch: {
+      type: Number,
+      default: null
+    },
     technicianUserId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -104,5 +110,8 @@ const maintenanceRecordSchema = new mongoose.Schema(
 
 maintenanceRecordSchema.index({ deviceId: 1, status: 1 });
 maintenanceRecordSchema.index({ technicianUserId: 1, expiresAt: 1 });
+
+export const MAINTENANCE_MAX_DURATION_HOURS = 168;
+export const OPEN_MAINTENANCE_STATUSES = Object.freeze(['SCHEDULED', 'IN_PROGRESS']);
 
 export default mongoose.model('MaintenanceRecord', maintenanceRecordSchema);

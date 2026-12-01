@@ -13,6 +13,7 @@ import EmergencyContact from '../src/models/EmergencyContact.js';
 import AnomalyFeedback from '../src/models/AnomalyFeedback.js';
 import ActivityLog from '../src/models/ActivityLog.js';
 import { hashPairingSecret } from '../src/services/pairingSecret.js';
+import { getDeviceAccess, getAccessibleDeviceIds, isDeviceUnderMaintenance } from '../src/services/deviceAccess.js';
 
 const DB = 'smart_home_privacy_test';
 const ORIGIN = 'http://localhost:5173';
@@ -391,6 +392,7 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
       const rec = await MaintenanceRecord.create({
         deviceId: dev.deviceId,
         ownerUserId: userA._id,
+        ownershipEpoch: 1,
         technicianUserId: userTech._id,
         technicianName: 'Thợ Kỹ Thuật',
         technicianEmail: 'tech@example.com',
@@ -427,6 +429,141 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
         .send({ ownerResolved: false });
 
       expect(badResolve.status).toBe(403);
+    });
+
+    it('5.3. Đổi chủ thiết bị: thợ của chủ cũ mất quyền đọc dữ liệu, chủ cũ/thợ không cập nhật được phiếu, chủ mới không thấy phiếu cũ', async () => {
+      const dev = await RegisteredDevice.create({
+        code: 'BIN004',
+        deviceId: 'smart-bin',
+        claimSecretHash: secretHash,
+        ownerUserId: userA._id,
+        ownershipEpoch: 1
+      });
+
+      const rec = await MaintenanceRecord.create({
+        deviceId: dev.deviceId,
+        ownerUserId: userA._id,
+        ownershipEpoch: 1,
+        technicianUserId: userTech._id,
+        technicianName: 'Thợ Kỹ Thuật',
+        technicianEmail: 'tech@example.com',
+        issueDescription: 'Kiểm tra cảm biến khoảng cách',
+        status: 'IN_PROGRESS',
+        scheduledStart: new Date(Date.now() - 60000),
+        expiresAt: new Date(Date.now() + 3600000)
+      });
+
+      const before = await getDeviceAccess(userTech._id, dev.deviceId, 'history');
+      expect(before.role).toBe('technician');
+      expect(before.canView).toBe(true);
+      expect(await isDeviceUnderMaintenance(dev.deviceId)).toBe(true);
+
+      // Thiết bị chuyển sang chủ B ở epoch mới (không đi qua luồng unclaim — kiểm tra lớp bảo vệ epoch)
+      await RegisteredDevice.updateOne(
+        { _id: dev._id },
+        { $set: { ownerUserId: userB._id, ownershipEpoch: 2, viewerUserIds: [] } }
+      );
+
+      const after = await getDeviceAccess(userTech._id, dev.deviceId, 'history');
+      expect(after.role).toBeNull();
+      expect(after.canView).toBe(false);
+      expect((await getAccessibleDeviceIds(userTech._id)).has(dev.deviceId)).toBe(false);
+      expect(await isDeviceUnderMaintenance(dev.deviceId)).toBe(false);
+
+      const techUpdate = await request(app)
+        .patch(`/api/my-devices/${dev.deviceId}/maintenance/${rec._id}/status`)
+        .set('Cookie', cookieTech)
+        .set('Origin', ORIGIN)
+        .send({ status: 'COMPLETED' });
+      expect(techUpdate.status).toBe(403);
+      expect(techUpdate.body.code).toBe('MAINTENANCE_OWNERSHIP_EXPIRED');
+
+      const oldOwnerResolve = await request(app)
+        .patch(`/api/my-devices/${dev.deviceId}/maintenance/${rec._id}/resolve`)
+        .set('Cookie', cookieA)
+        .set('Origin', ORIGIN)
+        .send({ ownerResolved: true });
+      expect(oldOwnerResolve.status).toBe(403);
+      expect(oldOwnerResolve.body.code).toBe('MAINTENANCE_OWNERSHIP_EXPIRED');
+
+      const newOwnerList = await request(app)
+        .get(`/api/my-devices/${dev.deviceId}/maintenance`)
+        .set('Cookie', cookieB);
+      expect(newOwnerList.status).toBe(200);
+      expect(newOwnerList.body.data.records).toEqual([]);
+      expect(JSON.stringify(newOwnerList.body)).not.toContain('tech@example.com');
+
+      const techList = await request(app)
+        .get(`/api/my-devices/${dev.deviceId}/maintenance`)
+        .set('Cookie', cookieTech);
+      expect(techList.status).toBe(403);
+    });
+
+    it('5.4. Gỡ thiết bị qua API hủy mọi phiếu bảo trì còn mở', async () => {
+      const dev = await RegisteredDevice.create({
+        code: 'BIN005',
+        deviceId: 'smart-bin',
+        claimSecretHash: secretHash,
+        ownerUserId: userA._id,
+        ownershipEpoch: 1
+      });
+      const base = {
+        deviceId: dev.deviceId,
+        ownerUserId: userA._id,
+        ownershipEpoch: 1,
+        technicianUserId: userTech._id,
+        technicianName: 'Thợ Kỹ Thuật',
+        issueDescription: 'Bảo trì định kỳ'
+      };
+      const [scheduled, inProgress, completed] = await MaintenanceRecord.create([
+        { ...base, status: 'SCHEDULED' },
+        { ...base, status: 'IN_PROGRESS', expiresAt: new Date(Date.now() + 3600000) },
+        { ...base, status: 'COMPLETED' }
+      ]);
+
+      const res = await request(app)
+        .post(`/api/my-devices/${dev.deviceId}/unclaim`)
+        .set('Cookie', cookieA)
+        .set('Origin', ORIGIN);
+      expect(res.status).toBe(200);
+
+      expect((await MaintenanceRecord.findById(scheduled._id)).status).toBe('CANCELLED');
+      expect((await MaintenanceRecord.findById(inProgress._id)).status).toBe('CANCELLED');
+      expect((await MaintenanceRecord.findById(completed._id)).status).toBe('COMPLETED');
+      expect((await getDeviceAccess(userTech._id, dev.deviceId)).canView).toBe(false);
+    });
+
+    it('5.5. Giới hạn 7 ngày áp dụng cả khi dùng scheduledEnd; phiếu mới lưu ownershipEpoch hiện tại', async () => {
+      const dev = await RegisteredDevice.create({
+        code: 'PLUG02',
+        deviceId: 'smart-plug',
+        claimSecretHash: secretHash,
+        ownerUserId: userA._id,
+        ownershipEpoch: 3
+      });
+      const start = new Date(Date.now() + 60000);
+      const send = (scheduledEnd) => request(app)
+        .post(`/api/my-devices/${dev.deviceId}/maintenance`)
+        .set('Cookie', cookieA)
+        .set('Origin', ORIGIN)
+        .send({
+          technicianName: 'Nguyễn Văn Thợ',
+          issueDescription: 'Kiểm tra rơ-le định kỳ',
+          scheduledStart: start.toISOString(),
+          scheduledEnd: scheduledEnd.toISOString()
+        });
+
+      const tooLong = await send(new Date(start.getTime() + (168 * 3600 + 1) * 1000));
+      expect(tooLong.status).toBe(400);
+      expect(tooLong.body.code).toBe('INVALID_DURATION');
+
+      const yearLong = await send(new Date(start.getTime() + 365 * 24 * 3600 * 1000));
+      expect(yearLong.status).toBe(400);
+
+      const ok = await send(new Date(start.getTime() + 168 * 3600 * 1000));
+      expect(ok.status).toBe(201);
+      const saved = await MaintenanceRecord.findById(ok.body.data.id);
+      expect(saved.ownershipEpoch).toBe(3);
     });
   });
 

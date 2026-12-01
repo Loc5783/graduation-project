@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import RegisteredDevice from '../models/RegisteredDevice.js';
 import User from '../models/User.js';
 import ActivityLog from '../models/ActivityLog.js';
+import MaintenanceRecord, { OPEN_MAINTENANCE_STATUSES } from '../models/MaintenanceRecord.js';
 import { verifyPairingSecret } from './pairingSecret.js';
 import { hasDeviceControl, hasDeviceView, getDeviceAccess } from './deviceAccess.js';
 import { recordActivity, publicActivity } from './activityLog.js';
@@ -10,6 +11,17 @@ import { recordDeniedDeviceRead } from './deviceDataAudit.js';
 import { getDevicePrivacySummary } from './devicePrivacySummary.js';
 
 const cleanEmail = (value) => (typeof value === 'string' && value.length <= 255 ? value.trim().toLowerCase() : null);
+
+/**
+ * Hủy mọi phiếu bảo trì còn mở khi thiết bị đổi chủ hoặc bị gỡ, để thợ của chủ cũ
+ * không thể tiếp tục được cấp quyền đọc dữ liệu. (Lớp bảo vệ chính vẫn là kiểm tra epoch trong deviceAccess.)
+ */
+async function cancelOpenMaintenance(deviceId) {
+  await MaintenanceRecord.updateMany(
+    { deviceId, status: { $in: OPEN_MAINTENANCE_STATUSES } },
+    { $set: { status: 'CANCELLED' } }
+  );
+}
 
 export function publicDevice(doc, userId) {
   return {
@@ -66,6 +78,7 @@ export async function claimDeviceForUser(userId, body) {
     return { ok: false, statusCode: 409, code: 'ALREADY_CLAIMED', message: 'Thiết bị đã có chủ sở hữu.' };
   }
 
+  await cancelOpenMaintenance(claimed.deviceId);
   return { ok: true, statusCode: 200, data: publicDevice(claimed, userId) };
 }
 
@@ -274,5 +287,6 @@ export async function unclaimDeviceForOwner(userId, deviceId) {
     return { ok: false, statusCode: 404, code: 'DEVICE_NOT_FOUND', message: 'Thiết bị không còn thuộc quyền sở hữu của bạn.' };
   }
 
+  await cancelOpenMaintenance(deviceId);
   return { ok: true, statusCode: 200, data: { unclaimed: true, deviceId } };
 }

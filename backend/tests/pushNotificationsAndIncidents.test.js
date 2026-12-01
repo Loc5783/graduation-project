@@ -119,6 +119,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
     it('2.1. POST /api/push/installations từ chối khi chưa đăng nhập (401)', async () => {
       const unauthApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res) => res.status(401).json({ success: false, message: 'Yêu cầu đăng nhập.' })
         }
       });
@@ -132,6 +133,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
     it('2.2. POST /api/push/installations từ chối token không đúng định dạng (400)', async () => {
       const authApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res, next) => { req.user = ownerUser; next(); }
         }
       });
@@ -146,6 +148,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
     it('2.3. POST /api/push/installations đăng ký thành công thiết bị cho tài khoản (201)', async () => {
       const authApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res, next) => { req.user = ownerUser; next(); }
         }
       });
@@ -205,6 +208,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
 
       const authApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res, next) => { req.user = ownerUser; next(); }
         }
       });
@@ -230,6 +234,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
 
       const authApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res, next) => { req.user = ownerUser; next(); }
         }
       });
@@ -867,6 +872,7 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
 
       const authApp = await createApp({
         pushOptions: {
+          csrf: (req, res, next) => next(),
           requireAuth: (req, res, next) => { req.user = ownerUser; next(); }
         }
       });

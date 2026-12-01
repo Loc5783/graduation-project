@@ -1,27 +1,48 @@
 import mongoose from 'mongoose';
-import MaintenanceRecord, { MAINTENANCE_STATUSES, MAINTENANCE_SCOPES } from '../models/MaintenanceRecord.js';
+import MaintenanceRecord, {
+  MAINTENANCE_STATUSES,
+  MAINTENANCE_SCOPES,
+  MAINTENANCE_MAX_DURATION_HOURS
+} from '../models/MaintenanceRecord.js';
 import RegisteredDevice from '../models/RegisteredDevice.js';
 import User from '../models/User.js';
-import { hasDeviceControl, hasDeviceView } from './deviceAccess.js';
+import {
+  hasDeviceControl,
+  hasDeviceView,
+  isMaintenanceRecordCurrent,
+  currentMaintenanceFilter
+} from './deviceAccess.js';
 import { recordActivity } from './activityLog.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_DURATION_MS = MAINTENANCE_MAX_DURATION_HOURS * 3600 * 1000;
+
+const OWNERSHIP_EXPIRED = Object.freeze({
+  ok: false,
+  statusCode: 403,
+  code: 'MAINTENANCE_OWNERSHIP_EXPIRED',
+  message: 'Lượt bảo trì này thuộc lần sở hữu trước của thiết bị và không còn hiệu lực.'
+});
 
 export async function listDeviceMaintenance(userId, deviceId) {
+  const forbidden = { ok: false, statusCode: 403, code: 'FORBIDDEN', message: 'Bạn không có quyền xem sổ bảo trì thiết bị này.' };
   const device = await RegisteredDevice.findOne({ deviceId });
+  // Thiết bị chưa có chủ => không còn phiếu nào hiệu lực để hiển thị.
+  if (!device?.ownerUserId) return forbidden;
+
   const isOwner = hasDeviceControl(device, userId);
   const isViewer = hasDeviceView(device, userId);
 
-  const filter = { deviceId };
+  // Chỉ hiển thị phiếu của lần sở hữu hiện tại: chủ mới không thấy phiếu (email thợ, mô tả sự cố)
+  // của chủ cũ, và thợ của chủ cũ không thấy gì sau khi thiết bị đổi chủ.
+  const filter = currentMaintenanceFilter(device);
   if (!isOwner) {
     filter.technicianUserId = userId;
   }
 
   if (!isOwner && !isViewer) {
-    const hasAssigned = await MaintenanceRecord.countDocuments({ deviceId, technicianUserId: userId });
-    if (hasAssigned === 0) {
-      return { ok: false, statusCode: 403, code: 'FORBIDDEN', message: 'Bạn không có quyền xem sổ bảo trì thiết bị này.' };
-    }
+    const hasAssigned = await MaintenanceRecord.countDocuments(filter);
+    if (hasAssigned === 0) return forbidden;
   }
 
   const records = await MaintenanceRecord.find(filter)
@@ -97,7 +118,7 @@ export async function createDeviceMaintenance(userId, deviceId, body) {
   let expires = null;
   if (durationHours !== undefined && durationHours !== null) {
     const hoursNum = Number(durationHours);
-    if (isNaN(hoursNum) || hoursNum < 1 || hoursNum > 168) {
+    if (isNaN(hoursNum) || hoursNum < 1 || hoursNum > MAINTENANCE_MAX_DURATION_HOURS) {
       return { ok: false, statusCode: 400, code: 'INVALID_DURATION', message: 'Thời lượng cấp quyền bảo trì phải từ 1 đến 168 giờ (tối đa 7 ngày).' };
     }
     expires = new Date(start.getTime() + hoursNum * 3600 * 1000);
@@ -105,6 +126,9 @@ export async function createDeviceMaintenance(userId, deviceId, body) {
     expires = new Date(scheduledEnd);
     if (isNaN(expires.getTime()) || expires.getTime() <= start.getTime()) {
       return { ok: false, statusCode: 400, code: 'INVALID_END_DATE', message: 'Thời gian kết thúc phải sau thời gian bắt đầu.' };
+    }
+    if (expires.getTime() - start.getTime() > MAX_DURATION_MS) {
+      return { ok: false, statusCode: 400, code: 'INVALID_DURATION', message: 'Thời lượng cấp quyền bảo trì phải từ 1 đến 168 giờ (tối đa 7 ngày).' };
     }
   } else {
     expires = new Date(start.getTime() + 24 * 3600 * 1000);
@@ -119,6 +143,7 @@ export async function createDeviceMaintenance(userId, deviceId, body) {
   const record = await MaintenanceRecord.create({
     deviceId,
     ownerUserId: userId,
+    ownershipEpoch: typeof device.ownershipEpoch === 'number' ? device.ownershipEpoch : 0,
     technicianUserId: techUser ? techUser._id : null,
     technicianEmail: technicianEmail ? technicianEmail.trim().toLowerCase() : null,
     technicianName: technicianName.trim(),
@@ -176,6 +201,11 @@ export async function updateMaintenanceStatus(userId, deviceId, id, body) {
     return { ok: false, statusCode: 403, code: 'FORBIDDEN', message: 'Bạn không có quyền cập nhật lượt bảo trì này.' };
   }
 
+  const device = await RegisteredDevice.findOne({ deviceId });
+  if (!isMaintenanceRecordCurrent(record, device)) {
+    return OWNERSHIP_EXPIRED;
+  }
+
   if (record.status === 'COMPLETED' || record.status === 'CANCELLED') {
     return {
       ok: false,
@@ -230,6 +260,11 @@ export async function resolveMaintenanceRecord(userId, deviceId, id, body) {
     return { ok: false, statusCode: 403, code: 'FORBIDDEN', message: 'Chỉ chủ sở hữu mới có quyền đánh giá kết quả sửa chữa.' };
   }
 
+  const device = await RegisteredDevice.findOne({ deviceId });
+  if (!isMaintenanceRecordCurrent(record, device)) {
+    return OWNERSHIP_EXPIRED;
+  }
+
   record.ownerResolved = ownerResolved;
   record.ownerResolutionNotes = typeof ownerResolutionNotes === 'string' ? ownerResolutionNotes.trim().slice(0, 500) : null;
   record.resolvedAt = new Date();
@@ -238,7 +273,6 @@ export async function resolveMaintenanceRecord(userId, deviceId, id, body) {
   }
   await record.save();
 
-  const device = await RegisteredDevice.findOne({ deviceId });
   await recordActivity({
     action: 'DEVICE_MAINTENANCE_RESOLVED',
     actorId: userId,

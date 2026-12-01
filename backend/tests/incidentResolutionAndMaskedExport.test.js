@@ -94,7 +94,7 @@ describe('Incident Resolution & Masked Export Security Tests', () => {
     };
     const testCsrf = (req, res, next) => next();
 
-    app.use('/api/push', createPushRouter({ requireAuth: testAuth }));
+    app.use('/api/push', createPushRouter({ csrf: (req, res, next) => next(), requireAuth: testAuth }));
     app.use('/api/privacy-data', createPrivacyDataRouter({ auth: testAuth, csrf: testCsrf }));
     app.use('/api/support', createSupportRouter({
       auth: testAuth,
@@ -172,7 +172,7 @@ describe('Incident Resolution & Masked Export Security Tests', () => {
       const proxyApp = express();
       proxyApp.set('trust proxy', 1); // Tin cậy reverse proxy lớp 1
       proxyApp.use(express.json());
-      proxyApp.use('/api/push', createPushRouter({ requireAuth: (req, res, next) => { req.user = ownerUser; next(); } }));
+      proxyApp.use('/api/push', createPushRouter({ csrf: (req, res, next) => next(), requireAuth: (req, res, next) => { req.user = ownerUser; next(); } }));
 
       const incident = await Incident.create({
         incidentId: 'INC-RESOLVE-TRUSTED-PROXY',
@@ -204,7 +204,7 @@ describe('Incident Resolution & Masked Export Security Tests', () => {
       const proxyApp = express();
       proxyApp.set('trust proxy', 1);
       proxyApp.use(express.json());
-      proxyApp.use('/api/push', createPushRouter({ requireAuth: (req, res, next) => { req.user = ownerUser; next(); } }));
+      proxyApp.use('/api/push', createPushRouter({ csrf: (req, res, next) => next(), requireAuth: (req, res, next) => { req.user = ownerUser; next(); } }));
 
       const incident = await Incident.create({
         incidentId: 'INC-RESOLVE-IPV6',
