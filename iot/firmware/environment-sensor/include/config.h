@@ -11,7 +11,7 @@
 #define TFT_MOSI     13
 #define TFT_SCLK     14
 #define TFT_RST      26
-#define TFT_INIT_TAB INITR_144GREENTAB   // UOC LUONG: man 1.44" 128x128. Man 1.8" thi doi INITR_BLACKTAB
+#define TFT_INIT_TAB INITR_BLACKTAB      // man 1.8" 160x128 (giong code nhom). Man 1.44" thi doi INITR_144GREENTAB
 #define TFT_ROTATION 1                   // UOC LUONG
 
 // ===== Mang =====

@@ -127,40 +127,40 @@ static void drawStatic() {
   tft.setCursor(68, 22); tft.print("DO AM");
 }
 
+// Ve chu co MAU NEN (de len chu cu) va dem khoang trang -> khong can xoa man, khong nhay
 static void drawScreen() {
-  tft.fillRect(0, 34, tft.width(), tft.height() - 34, ST77XX_BLACK);
+  char s[24];
   tft.setTextSize(2);
-  tft.setTextColor(tempHigh ? ST77XX_RED : ST77XX_YELLOW);
+  tft.setTextColor(tempHigh ? ST77XX_RED : ST77XX_YELLOW, ST77XX_BLACK);
   tft.setCursor(4, 34);
-  if (isnan(temperature)) tft.print("--"); else tft.printf("%.0fC", temperature);
-  tft.setTextColor(ST77XX_GREEN);
+  if (isnan(temperature)) snprintf(s, sizeof(s), "--   "); else snprintf(s, sizeof(s), "%.0fC  ", temperature);
+  tft.print(s);
+  tft.setTextColor(ST77XX_GREEN, ST77XX_BLACK);
   tft.setCursor(68, 34);
-  if (isnan(humidity)) tft.print("--"); else tft.printf("%.0f%%", humidity);
+  if (isnan(humidity)) snprintf(s, sizeof(s), "--   "); else snprintf(s, sizeof(s), "%.0f%%  ", humidity);
+  tft.print(s);
 
   tft.setTextSize(1);
-  tft.setTextColor(ST77XX_WHITE);
+  tft.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
   tft.setCursor(4, 60);
-  tft.printf("Gas ADC: %u", gasRaw);
+  snprintf(s, sizeof(s), "Gas ADC: %-5u", gasRaw);
+  tft.print(s);
 
+  const char *msg; uint16_t col;
+  if (level == LEVEL_WARMUP)       { snprintf(s, sizeof(s), "DANG SAY MQ-2 %2us", (unsigned)(warmupRemaining() / 1000 + 1)); msg = s; col = ST77XX_YELLOW; }
+  else if (level == LEVEL_DANGER)  { msg = "NGUY HIEM GAS!";  col = ST77XX_RED; }
+  else if (level == LEVEL_WARNING) { msg = "CANH BAO GAS!";   col = ST77XX_ORANGE; }
+  else if (tempHigh)               { msg = "NHIET DO CAO!";   col = ST77XX_RED; }
+  else                             { msg = "AN TOAN (SAFE)";  col = ST77XX_GREEN; }
+  char line[24];
+  snprintf(line, sizeof(line), "%-20s", msg);   // dem trang de xoa chu dai hon truoc do
+  tft.setTextColor(col, ST77XX_BLACK);
   tft.setCursor(4, 76);
-  if (level == LEVEL_WARMUP) {
-    tft.setTextColor(ST77XX_YELLOW);
-    tft.print("DANG SAY MQ-2");
-    tft.setCursor(4, 88);
-    tft.printf("%u giay", (unsigned)(warmupRemaining() / 1000 + 1));
-  } else if (level == LEVEL_DANGER) {
-    tft.setTextColor(ST77XX_RED);    tft.print("NGUY HIEM GAS!");
-  } else if (level == LEVEL_WARNING) {
-    tft.setTextColor(ST77XX_ORANGE); tft.print("CANH BAO GAS!");
-  } else if (tempHigh) {
-    tft.setTextColor(ST77XX_RED);    tft.print("NHIET DO CAO!");
-  } else {
-    tft.setTextColor(ST77XX_GREEN);  tft.print("AN TOAN (SAFE)");
-  }
+  tft.print(line);
 
   tft.setCursor(4, tft.height() - 12);
-  tft.setTextColor(net::mqttConnected ? ST77XX_GREEN : ST77XX_RED);
-  tft.print(net::mqttConnected ? "[ONLINE]" : "[OFFLN]");
+  tft.setTextColor(net::mqttConnected ? ST77XX_GREEN : ST77XX_RED, ST77XX_BLACK);
+  tft.print(net::mqttConnected ? "[ONLINE]" : "[OFFLN] ");
 }
 
 void setup() {
