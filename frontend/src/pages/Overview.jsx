@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { AuthContext } from '../context/AuthContext.jsx';
 import ClaimDeviceModal from '../shared/components/ClaimDeviceModal.jsx';
 import { deviceConfigs } from '../modules/configs.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -12,12 +13,14 @@ import ActiveIncidentsBanner from '../shared/components/ActiveIncidentsBanner.js
 import HubStatusIndicator from '../shared/components/HubStatusIndicator.jsx';
 import { HomeIcon } from '../shared/components/StatusIcons.jsx';
 import DeviceGroupSection from './overview/DeviceGroupSection.jsx';
+import HomeCheck from './overview/HomeCheck.jsx';
 import './Overview.css';
 
 export default function Overview() {
   const { t, lang } = useLanguage();
   const isEn = lang === 'en';
   const myDevices = useMyDevices();
+  const accountId = useContext(AuthContext)?.currentUser?.id;
   const { devices: liveDevices, loading: liveLoading, error: liveError } = useLiveDevices();
   const hasMyDevicesProvider = Boolean(myDevices?.isProvided);
   const devices = hasMyDevicesProvider
@@ -58,6 +61,9 @@ export default function Overview() {
       </header>
 
       <ActiveIncidentsBanner />
+      {accountId && myDevices?.resolvedUserId === accountId && !loading && !listUnavailable && (
+        <HomeCheck devices={devices} readings={liveDevices} loading={liveLoading} error={liveError} isEn={isEn} />
+      )}
       {listUnavailable && (
         <div className="alert alert-warning" role="alert">
           <span>{isEn ? 'Device access could not be confirmed.' : 'Chưa xác nhận được quyền truy cập thiết bị.'}</span>

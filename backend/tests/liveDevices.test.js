@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import RegisteredDevice from '../src/models/RegisteredDevice.js';
+import { createLiveDeviceController } from '../src/controllers/liveDeviceController.js';
 import express from 'express';
 import request from 'supertest';
 import { createLiveDeviceRouter, normalizeLiveDevices } from '../src/routes/liveDeviceRoutes.js';
@@ -6,6 +8,43 @@ import { createLiveDeviceRouter, normalizeLiveDevices } from '../src/routes/live
 const sample = age => ({ 'environment-sensor': { brokerConnected: true, fresh: true, telemetryAgeSeconds: age,
   telemetry: { data: { temperature: 28.9, humidity: 49.6, gasRaw: 326, alertLevel: 1, password: 'never-export', battery: 98 } } } });
 describe('Authenticated local gateway device readings', () => {
+  it.each(['paused', 'revoked', 'new-owner'])('hides home-check evidence when access is %s', async mode => {
+    const id = 'window-sensor';
+    const device = { id, fresh: true, ageSeconds: 1, homeCheckSource: 'sample', data: { doorOpen: false } };
+    const registration = { deviceId: id, collectionEnabled: mode !== 'paused',
+      ownershipEpoch: 2, claimedAt: new Date(Date.now() + 1000) };
+    const find = vi.spyOn(RegisteredDevice, 'find').mockReturnValue({ lean: async () => [registration] });
+    const controller = createLiveDeviceController({
+      deviceAccessService: {
+        getAccessibleDeviceIds: async () => new Set([id]),
+        getDeviceAccess: async () => ({ canView: mode !== 'revoked' })
+      },
+      gatewayAdapter: { fetchGatewayDevices: async () => [device] }
+    });
+    const res = { set: vi.fn(), json: vi.fn(), status: vi.fn().mockReturnThis() };
+    try {
+      await controller.listLiveDevices({ user: { _id: 'test-user' } }, res);
+      expect(res.status).not.toHaveBeenCalled();
+      const item = res.json.mock.calls[0][0].data.devices[0];
+      expect(item.data).toBeNull();
+      expect(item.fresh).toBe(false);
+      expect(item).not.toHaveProperty('homeCheckSource');
+    } finally {
+      find.mockRestore();
+    }
+  });
+  it('exposes only recognized home-check source states for the three supported devices', () => {
+    const raw = sample(1);
+    const getSource = () => normalizeLiveDevices(raw).find(d => d.id === 'environment-sensor').homeCheckSource;
+    expect(getSource()).toBe('unknown');
+    for (const state of ['empty', 'offline', 'waiting', 'sample']) {
+      raw['environment-sensor'].homeCheckSource = state;
+      expect(getSource()).toBe(state);
+    }
+    raw['environment-sensor'].homeCheckSource = 'arbitrary upstream text';
+    expect(getSource()).toBe('unknown');
+    expect(normalizeLiveDevices(raw).find(d => d.id === 'smart-plug')).not.toHaveProperty('homeCheckSource');
+  });
   it('keeps actual values, strips unknown/private fields and does not fabricate missing readings', () => {
     const list = normalizeLiveDevices(sample(1));
     expect(list.find(d => d.id === 'environment-sensor').data).toEqual({ temperature: 28.9, humidity: 49.6, gasRaw: 326, alertLevel: 1 });

@@ -123,6 +123,25 @@ describe('Frontend Architecture Boundaries & Layout Shell Tests', () => {
     });
   }
 
+  it('contains mobile keyboard focus and restores background scrolling on close', async () => {
+    await renderLayout({ user: { id: 'menu-user', name: 'Test' } });
+    const originalOverflow = document.body.style.overflow;
+    const toggle = container.querySelector('.mobile-menu-toggle');
+    await act(async () => toggle.click());
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(container.querySelector('.app-main-area').hasAttribute('inert')).toBe(true);
+    const close = container.querySelector('.mobile-close-btn');
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
+    close.focus();
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })));
+    const links = container.querySelectorAll('#app-sidebar a[href], #app-sidebar button:not(:disabled)');
+    expect(document.activeElement).toBe(links[links.length - 1]);
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(container.querySelector('.app-main-area').hasAttribute('inert')).toBe(false);
+    expect(document.body.style.overflow).toBe(originalOverflow);
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it('RouteErrorBoundary catches crashes and recovers on retry button or resetKey change', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onReset = vi.fn();

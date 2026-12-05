@@ -33,10 +33,12 @@ export function createLiveDeviceController({
           const registration = byId.get(item.id);
           const access = await deviceAccessService.getDeviceAccess(req.user._id, item.id, 'liveTelemetry');
           if (!access.canView || registration?.collectionEnabled === false) {
+            delete item.homeCheckSource;
             item.data = null;
             item.fresh = false;
             item.collectionEnabled = false;
           } else if (!readingBelongsToCurrentTenure(item, registration)) {
+            delete item.homeCheckSource;
             item.data = null;
             item.fresh = false;
             item.collectionEnabled = true;

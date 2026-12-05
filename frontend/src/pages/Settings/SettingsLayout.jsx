@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useAuthContext } from '../../context/AuthContext.jsx';
 import { getVisibleSettingsSections } from './settingsSections.js';
@@ -29,6 +29,14 @@ export default function SettingsLayout() {
 
   return (
     <div className="settings-container">
+      <nav className="settings-desktop-nav" aria-label={t('settings_categories')}>
+        {visibleSections.map(section => (
+          <NavLink key={section.id} to={`/settings/${section.id}`}
+            className={activeSection === section.id ? 'selected' : ''}>
+            {t(section.titleKey)}
+          </NavLink>
+        ))}
+      </nav>
       <div className="settings-section-picker">
         <label htmlFor="settings-section-select" className="settings-section-picker-label">
           {t('settings_categories')}

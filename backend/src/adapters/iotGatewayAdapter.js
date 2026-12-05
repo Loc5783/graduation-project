@@ -27,6 +27,10 @@ export function normalizeLiveDevices(raw) {
     }
     return {
       id,
+      ...(['window-sensor', 'smart-door-lock', 'environment-sensor'].includes(id) && {
+        homeCheckSource: ['empty', 'sample', 'waiting', 'offline'].includes(state?.homeCheckSource)
+          ? state.homeCheckSource : 'unknown'
+      }),
       brokerConnected,
       fresh,
       ageSeconds: typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null,

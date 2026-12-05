@@ -1,0 +1,92 @@
+/* Shared presentation for account, settings, activity and device screens. */
+.app-content {
+  padding: clamp(1rem, 2.8vw, 2.5rem);
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.app-content > *, .app-main-area, .settings-content-pane { min-width: 0; }
+.app-topbar { border-bottom: 1px solid var(--color-border); box-shadow: none; }
+.app-topbar .mobile-menu-toggle { background: var(--color-bg-subtle); color: var(--color-text-main); border-color: var(--color-border-hover); }
+.app-topbar .hamburger-bar { background: currentColor; }
+.app-sidebar { border-right: 1px solid var(--color-border); }
+.sidebar-nav .nav-link {
+  min-height: 46px;
+  border-radius: .75rem;
+  margin-block: .15rem;
+  line-height: 1.45;
+}
+.sidebar-nav .nav-link.active { box-shadow: inset 3px 0 var(--color-primary); }
+.sidebar-nav .nav-section-title { letter-spacing: .04em; line-height: 1.5; }
+.app-content :is(.page-title, .device-title, .activity-page-heading h1) {
+  font-size: clamp(1.6rem, 2.8vw, 2.15rem);
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.app-content :is(.page-subtitle, .page-desc, .device-description, .activity-page-heading p) {
+  max-width: 72ch;
+  line-height: 1.7;
+  color: var(--color-text-muted);
+}
+.settings-card, .security-card, .module-card, .overview-card {
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: 0 5px 20px rgb(0 0 0 / 3%);
+}
+.settings-card, .security-card { padding: clamp(1.1rem, 2.5vw, 1.75rem); }
+.form-control, .settings-select, .au-input { min-height: 46px; }
+.form-control:focus-visible, .settings-select:focus-visible, .au-input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.btn { min-height: 44px; border-radius: .7rem; }
+.btn-sm { min-height: 38px; }
+button:disabled { cursor: not-allowed; }
+:is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.alert, .au-alert { line-height: 1.65; border-radius: .8rem; overflow-wrap: anywhere; }
+.au-card { border-radius: 1.5rem; box-shadow: 0 20px 70px rgb(0 0 0 / 12%); }
+.au-title { letter-spacing: -.025em; }
+.au-label, .form-label, .settings-label { line-height: 1.5; }
+.notification-item { padding-block: 1.1rem; }
+.notification-item.unread { border-inline-start: 3px solid var(--color-primary); }
+.device-page-header { border-radius: 1rem; }
+.device-header-main { gap: 1rem; flex-wrap: wrap; }
+.device-back-link { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.device-tech-content { line-height: 1.7; }
+.device-tech-content code { overflow-wrap: anywhere; }
+.settings-desktop-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: .4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-bg-surface);
+}
+.settings-container > * + * { margin-top: 1.25rem; }
+.settings-content-pane .settings-page-desc { margin-bottom: 1.25rem; }
+.settings-desktop-nav a {
+  padding: .65rem 1rem;
+  border-radius: .65rem;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+.settings-desktop-nav a:hover { background: var(--color-bg-subtle); color: var(--color-text-main); }
+.settings-desktop-nav a.selected { background: var(--color-primary-light); color: var(--color-primary); font-weight: 600; }
+@media (min-width: 921px) { .settings-section-picker { display: none; } }
+@media (max-width: 920px) {
+  .settings-desktop-nav { display: none; }
+  .app-sidebar { overscroll-behavior: contain; }
+}
+@media (max-width: 600px) {
+  .notif-header-actions { width: 100%; flex-wrap: wrap; }
+  .notif-header-actions .btn { flex: 1 1 140px; }
+  .app-content :is(.settings-card, .security-card) { padding: 1rem; }
+  .au-input, .form-control, .settings-select { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}

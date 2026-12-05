@@ -8,7 +8,7 @@ import { getDeviceIcon } from './AuthIcons.jsx';
  * để từng thành viên phát triển tính năng độc lập.
  */
 export default function DevicePage({ config, ownerArea, hideHeader = false, hideDescription = false }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   if (!config) {
     return (
@@ -37,19 +37,14 @@ export default function DevicePage({ config, ownerArea, hideHeader = false, hide
             </span>
             <h1 className="device-title">{displayName}</h1>
           </div>
-          <div className="device-meta-tags">
-            <span className="device-id-badge">
-              {t('device_id_prefix')} <code>{config.id}</code>
-            </span>
-            <span className="device-owner-badge">
-              {t('device_owner_prefix')} <strong>{config.owner}</strong>
-            </span>
-          </div>
+          <Link to="/overview" className="device-back-link">{t('btn_back_overview')}</Link>
         </div>
 
         {!hideDescription && (
           <p className="device-description">
-            {t('device_desc_template', { name: displayName, owner: config.owner })}
+            {lang === 'en'
+              ? 'Review the device status and readings available to your account.'
+              : 'Xem tình trạng thiết bị và những dữ liệu tài khoản của bạn được phép theo dõi.'}
           </p>
         )}
 
@@ -59,6 +54,8 @@ export default function DevicePage({ config, ownerArea, hideHeader = false, hide
             <span>{t('device_tech_details_summary')}</span>
           </summary>
           <div className="device-tech-content">
+            <p>{lang === 'en' ? 'Device reference' : 'Mã thiết bị'} · <code>{config.id}</code></p>
+            <p>{lang === 'en' ? 'Development contact' : 'Thành viên phát triển'} · {config.owner}</p>
             <span className="mqtt-title">{t('device_mqtt_notice')}</span>
             <div className="mqtt-topic-list">
               <code>{config.mqtt?.command || `home/${config.id}/command`}</code>

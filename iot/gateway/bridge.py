@@ -29,6 +29,8 @@ STATUS_COMMANDS = {
     "PLUG_STATUS": "smart-plug",
 }
 
+HOME_CHECK_DEVICES = {"window-sensor", "smart-door-lock", "environment-sensor"}
+
 
 @dataclass
 class DeviceMessage:
@@ -42,6 +44,7 @@ class BrokerBridge:
         self.connected = False
         self._lock = threading.Lock()
         self._messages: dict[str, dict[str, DeviceMessage]] = {}
+        self._home_sources: dict[str, str] = {}
 
     def start(self):
         if self.client is None:
@@ -85,7 +88,9 @@ class BrokerBridge:
             client.subscribe("home/+/alert", qos=1)
 
     def _on_disconnect(self, _client, _userdata, _flags, _reason_code, _properties):
-        self.connected = False
+        with self._lock:
+            self.connected = False
+            self._home_sources = {device: "waiting" for device in self._home_sources}
 
     def _on_message(self, _client, _userdata, message):
         parts = message.topic.split("/")
@@ -100,6 +105,16 @@ class BrokerBridge:
         kind = "event" if parts[2] == "telemetry" and payload.get("kind") == "event" else parts[2]
         with self._lock:
             self._messages.setdefault(parts[1], {})[kind] = DeviceMessage(payload, time.time())
+            device = parts[1]
+            if device in HOME_CHECK_DEVICES:
+                previous = self._home_sources.get(device)
+                if kind == "status" and payload.get("online") is False:
+                    self._home_sources[device] = "offline"
+                elif kind == "status" and payload.get("online") is True and previous == "offline":
+                    self._home_sources[device] = "waiting"
+                elif kind == "telemetry" and previous != "offline":
+                    # A replay after subscribing is not a new physical measurement.
+                    self._home_sources[device] = "waiting" if getattr(message, "retain", False) else "sample"
 
     def dispatch(self, command: str) -> dict:
         if command in STATUS_COMMANDS:
@@ -116,7 +131,11 @@ class BrokerBridge:
     def device_state(self, device: str) -> dict:
         with self._lock:
             messages = dict(self._messages.get(device, {}))
-        state = {"device": device, "brokerConnected": self.connected}
+            connected = self.connected
+            source = self._home_sources.get(device, "empty")
+        state = {"device": device, "brokerConnected": connected}
+        if device in HOME_CHECK_DEVICES:
+            state["homeCheckSource"] = source
         for kind, item in messages.items():
             state[kind] = item.payload
             state[f"{kind}AgeSeconds"] = round(time.time() - item.received_at, 1)

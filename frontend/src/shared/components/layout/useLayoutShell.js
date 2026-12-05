@@ -64,6 +64,41 @@ export function useLayoutShell({ logout }) {
   }, [isMobileMenuOpen]);
 
   useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const main = document.querySelector('.app-main-area');
+    const wasInert = main?.hasAttribute('inert');
+    main?.setAttribute('inert', '');
+    const keepFocusInMenu = (event) => {
+      if (event.key !== 'Tab') return;
+      const links = [...document.querySelectorAll('#app-sidebar a[href], #app-sidebar button:not(:disabled)')]
+        .filter(element => element.getClientRects().length > 0);
+      const first = links[0];
+      const last = links.at(-1);
+      if (!first) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const closeOnDesktop = () => {
+      if (window.innerWidth > 920) setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', keepFocusInMenu);
+    window.addEventListener('resize', closeOnDesktop);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (!wasInert) main?.removeAttribute('inert');
+      window.removeEventListener('keydown', keepFocusInMenu);
+      window.removeEventListener('resize', closeOnDesktop);
+    };
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isMobileMenuOpen) {
         setIsMobileMenuOpen(false);
