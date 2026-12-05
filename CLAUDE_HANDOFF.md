@@ -19,7 +19,7 @@ Tài liệu này đủ để một máy Windows mới `git clone`/`git pull` v�
 | `backend/` | Node.js/Express, MongoDB, đăng nhập phiên cookie `shp_sid`, sở hữu/chia sẻ thiết bị, cảnh báo, thông báo, push. `src/iot/deviceHub.js` nghe MQTT `home/+/status\|telemetry\|alert\|ack` và gửi lệnh `home/<id>/command` |
 | `frontend/` | Web dashboard. Nút điều khiển thiết bị: `src/modules/home-controls/HomeControlPanel.jsx` |
 | `mobile/` | App Expo/React Native (Android). Có `mobile/AGENTS.md` riêng về Expo |
-| `iot/firmware/` | Firmware PlatformIO của 7 board đang chạy, xem `iot/firmware/README.md` |
+| `iot/firmware/` | Firmware PlatformIO của 7 board đang chạy, xem `iot/firmware/README.md`. Các nhánh `module/*` giữ bản cũ hơn (sáng 05/12); bản mới nhất là ở đây |
 | `iot/gateway/` | Gateway Python cũ. **Không cần** khi `IOT_SOURCE=hub` (mặc định) |
 | `docs/` | Kiến trúc, MQTT, chạy web (`docs/run-local.md`), Kiểm tra nhà (`docs/home-check.md`). Một số báo cáo cũ chỉ còn giá trị lịch sử |
 
@@ -146,7 +146,7 @@ cd backend
 npx mqtt_sub -h 127.0.0.1 -t "home/#" -v
 ```
 
-Không có phần cứng: `npm --prefix backend run devices:simulate` gửi số liệu giả (web ghi nhãn "Giả lập"; `SIM_DEVICES=fan,lights` để chọn thiết bị).
+Không có phần cứng: `npm --prefix backend run devices:simulate` gửi số liệu giả cho 6 thiết bị (không có khóa cửa; web ghi nhãn "Giả lập", không tạo cảnh báo; `SIM_DEVICES=fan,lights` để chọn thiết bị).
 
 ### 4.3 App Android
 

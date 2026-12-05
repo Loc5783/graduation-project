@@ -35,8 +35,8 @@ async function main() {
       return;
     } catch (error) {
       if (error.code === 76 || error.codeName === 'NoReplicationEnabled') {
-        throw new Error('MongoDB đang chạy đơn lẻ. Thêm "replication:\\n  replSetName: rs0" vào mongod.cfg, ' +
-          'Restart-Service MongoDB (PowerShell quyền admin) rồi chạy lại lệnh này.');
+        throw new Error('MongoDB đang chạy đơn lẻ. Thêm hai dòng "replication:" và "  replSetName: rs0" vào cuối ' +
+          'mongod.cfg, chạy Restart-Service MongoDB (PowerShell quyền admin) rồi chạy lại lệnh này.');
       }
       if (error.code !== 94 && error.codeName !== 'NotYetInitialized') throw error;
     }
