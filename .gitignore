@@ -44,6 +44,7 @@ Desktop.ini
 **/credentials.local.json
 **/passwords.txt
 backend/device-pairing-codes.local.txt
+backend/device-pairing-codes-*.local.txt
 
 # Local workspace artifacts and private Smart Plug Wi-Fi/MQTT configuration
 .backup_phase1a/

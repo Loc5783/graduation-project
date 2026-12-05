@@ -6,7 +6,7 @@
  */
 export const environmentSensorConfig = {
   id: 'environment-sensor',
-  name: 'Cảm biến môi trường',
+  name: 'Nhà bếp',
   owner: 'Quỳnh',
   icon: 'environment',
   mqtt: {

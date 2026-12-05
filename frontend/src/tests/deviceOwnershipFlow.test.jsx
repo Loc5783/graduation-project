@@ -410,8 +410,8 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
       await Promise.resolve();
     });
 
-    // Phụ đề động: 2 thiết bị
-    expect(container.querySelector('.overview-subtitle').textContent).toContain('2 thiết bị bạn có quyền theo dõi');
+    // Khóa cửa và cảm biến cửa sổ gộp thành một mục "Khóa cửa thông minh"
+    expect(container.querySelector('.overview-subtitle').textContent).toContain('1 thiết bị bạn có quyền theo dõi');
 
     // LiveDevicePanel có đúng 2 card
     const liveCards = container.querySelectorAll('.live-device-card');
@@ -421,11 +421,11 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
     expect(liveTexts.some(t => t.includes('Cửa sổ'))).toBe(true);
     expect(liveTexts.some(t => t.includes('Thùng rác'))).toBe(false);
 
-    // Module cards có đúng 2 card, cả hai đều có nhãn "Chỉ xem"
+    // Một thẻ gộp (khóa cửa + cửa sổ), có nhãn "Chỉ xem"; số đo trực tiếp vẫn hiện đủ 2 ESP ở trên
     const moduleCards = container.querySelectorAll('.overview-card.module-card');
-    expect(moduleCards).toHaveLength(2);
+    expect(moduleCards).toHaveLength(1);
+    expect(moduleCards[0].textContent).toContain('Khóa cửa thông minh');
     expect(moduleCards[0].textContent).toContain('Chỉ xem');
-    expect(moduleCards[1].textContent).toContain('Chỉ xem');
   });
 
   it('9. Khi quyền thiết bị bị thu hồi: Overview lập tức loại bỏ thiết bị đó khỏi LiveDevicePanel và danh sách', async () => {

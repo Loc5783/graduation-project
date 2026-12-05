@@ -1,0 +1,91 @@
+.hc-panel {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+.hc-status { display: flex; align-items: center; gap: 8px; color: var(--color-text-muted); flex-wrap: wrap; }
+.hc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-text-subtle); }
+.hc-dot.is-online { background: var(--color-success); }
+.hc-rssi { margin-left: auto; font-size: 0.85rem; color: var(--color-text-subtle); }
+.hc-notice { color: var(--color-text-muted); margin: 0; }
+.hc-hint { color: var(--color-text-muted); margin: 0; }
+.hc-list { display: grid; gap: 8px; margin: 0; }
+.hc-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-border); }
+.hc-row dt { color: var(--color-text-muted); }
+.hc-row dd { margin: 0; color: var(--color-text-main); }
+.hc-on { color: var(--color-success); }
+.hc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hc-rooms li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+}
+.hc-bulb { width: 14px; height: 14px; border-radius: 50%; background: var(--color-text-subtle); opacity: 0.4; }
+.hc-rooms li.is-on .hc-bulb { background: var(--color-warning); opacity: 1; box-shadow: 0 0 10px var(--color-warning); }
+.hc-room-name { color: var(--color-text-main); }
+.hc-room-state { color: var(--color-text-muted); font-size: 0.9rem; }
+.hc-message { margin: 0; font-size: 0.9rem; }
+.hc-message.is-ok { color: var(--color-success); }
+.hc-message.is-error { color: var(--color-danger); }
+@media (max-width: 520px) {
+  .hc-rooms li { grid-template-columns: auto 1fr auto; }
+  .hc-room-state { display: none; }
+}
+/* Danh sách đèn với nút gạt kiểu iOS (màu lấy từ biến theme) */
+.hc-switch-list li { grid-template-columns: auto 1fr auto; padding: 12px 14px; transition: border-color var(--transition-fast, 0.15s ease), background var(--transition-fast, 0.15s ease); }
+.hc-switch-list li.is-on { border-color: var(--color-warning-border); background: var(--color-warning-bg); }
+.hc-switch-list .hc-room-name { display: flex; flex-direction: column; gap: 2px; }
+.hc-switch-list .hc-room-state { font-size: 0.82rem; }
+.hc-switch-list li.hc-room-all { grid-template-columns: 1fr auto; background: var(--color-bg-surface); border-color: var(--color-border-hover); }
+.hc-switch-list li.hc-room-all.is-on { border-color: var(--color-primary); background: var(--color-primary-light); }
+
+.hc-switch {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-border-hover);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  transition: background-color 0.25s ease;
+}
+.hc-switch.is-on { background: var(--color-primary); box-shadow: none; }
+.hc-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 0, 0, 0.16);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.hc-switch.is-on .hc-switch-thumb { transform: translateX(20px); }
+.hc-switch:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.hc-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .hc-switch, .hc-switch-thumb { transition: none; }
+}
+@media (max-width: 520px) {
+  .hc-switch-list .hc-room-state { display: block; }
+}
+
+.hc-sim-badge {
+  padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  background: var(--color-warning-bg); color: var(--color-warning); border: 1px solid var(--color-warning-border);
+}
+.hc-sim-note { margin: 0; color: var(--color-warning); font-size: 0.9rem; }

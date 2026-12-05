@@ -1,66 +1,44 @@
 /**
- * Đăng ký sẵn đủ 5 trang thiết bị.
- * Route và Sidebar lấy thông tin trực tiếp từ registry này,
- * không cần sửa registry khi các thành viên chỉnh sửa nội dung trong module của mình.
+ * Đăng ký các trang thiết bị.
+ * Route và Sidebar lấy thông tin trực tiếp từ registry này.
+ *
+ * Giao diện hiển thị 5 mục chính (xem utils/deviceBundles.js):
+ * Thùng rác (route riêng trong App.jsx), Khóa cửa thông minh (+ cửa sổ),
+ * Trợ lý AI (+ loa), Nhà bếp (cảm biến môi trường + quạt), Đèn 5 khu vực.
+ * Thiết bị phụ vẫn có route riêng để quản lý quyền riêng tư/chia sẻ của từng ESP.
+ * Hẹn giờ thiết bị (smart-plug) đã bỏ khỏi giao diện.
  */
-import SmartDoorLockModule from './smart-door-lock/index.jsx';
 import SmartSpeakerModule from './smart-speaker/index.jsx';
 import WindowSensorModule from './window-sensor/index.jsx';
-import SmartPlugModule from './smart-plug/index.jsx';
-import EnvironmentSensorModule from './environment-sensor/index.jsx';
 
 import smartDoorLockConfig from './smart-door-lock/config.js';
 import smartSpeakerConfig from './smart-speaker/config.js';
 import windowSensorConfig from './window-sensor/config.js';
-import smartPlugConfig from './smart-plug/config.js';
 import environmentSensorConfig from './environment-sensor/config.js';
+import { FanModule, LightsModule } from './home-controls/index.jsx';
+import { aiNhaConfig, fanConfig, lightsConfig } from './home-controls/configs.js';
+import { DoorAndWindowPage, AiAssistantPage, KitchenPage } from './bundledPages.jsx';
+
+const entry = (config, Component) => ({
+  id: config.id,
+  name: config.name,
+  owner: config.owner,
+  icon: config.icon,
+  path: `/devices/${config.id}`,
+  config,
+  Component
+});
 
 export const deviceRegistry = [
-  {
-    id: smartDoorLockConfig.id,
-    name: smartDoorLockConfig.name,
-    owner: smartDoorLockConfig.owner,
-    icon: smartDoorLockConfig.icon,
-    path: `/devices/${smartDoorLockConfig.id}`,
-    config: smartDoorLockConfig,
-    Component: SmartDoorLockModule
-  },
-  {
-    id: smartSpeakerConfig.id,
-    name: smartSpeakerConfig.name,
-    owner: smartSpeakerConfig.owner,
-    icon: smartSpeakerConfig.icon,
-    path: `/devices/${smartSpeakerConfig.id}`,
-    config: smartSpeakerConfig,
-    Component: SmartSpeakerModule
-  },
-  {
-    id: windowSensorConfig.id,
-    name: windowSensorConfig.name,
-    owner: windowSensorConfig.owner,
-    icon: windowSensorConfig.icon,
-    path: `/devices/${windowSensorConfig.id}`,
-    config: windowSensorConfig,
-    Component: WindowSensorModule
-  },
-  {
-    id: smartPlugConfig.id,
-    name: smartPlugConfig.name,
-    owner: smartPlugConfig.owner,
-    icon: smartPlugConfig.icon,
-    path: `/devices/${smartPlugConfig.id}`,
-    config: smartPlugConfig,
-    Component: SmartPlugModule
-  },
-  {
-    id: environmentSensorConfig.id,
-    name: environmentSensorConfig.name,
-    owner: environmentSensorConfig.owner,
-    icon: environmentSensorConfig.icon,
-    path: `/devices/${environmentSensorConfig.id}`,
-    config: environmentSensorConfig,
-    Component: EnvironmentSensorModule
-  }
+  // 4 mục chính (thùng rác khai báo riêng trong App.jsx)
+  entry(smartDoorLockConfig, DoorAndWindowPage),
+  entry(aiNhaConfig, AiAssistantPage),
+  entry(environmentSensorConfig, KitchenPage),
+  entry(lightsConfig, LightsModule),
+  // Thiết bị phụ: chỉ hiện trên thanh bên khi người dùng không có thiết bị chính tương ứng
+  entry(windowSensorConfig, WindowSensorModule),
+  entry(smartSpeakerConfig, SmartSpeakerModule),
+  entry(fanConfig, FanModule)
 ];
 
 export const registryMap = deviceRegistry.reduce((acc, item) => {

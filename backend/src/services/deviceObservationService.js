@@ -113,6 +113,11 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
       const devices = await fetchGatewayDevices({ fetchImpl, gatewayUrl });
       const observedAt = now();
       for (const item of devices) {
+        // Dữ liệu giả lập không bao giờ vào lịch sử, thông báo hay sự cố.
+        if (item.simulated) {
+          lastWritten.delete(item.id);
+          continue;
+        }
         const reg = await RegisteredDevice.findOne({ deviceId: item.id }).select('ownerUserId viewerUserIds ownershipEpoch collectionEnabled claimedAt').lean();
         if (!reg?.ownerUserId || reg.collectionEnabled === false || !readingBelongsToCurrentTenure(item, reg, observedAt.getTime())) {
           lastWritten.delete(item.id);

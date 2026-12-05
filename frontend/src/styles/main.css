@@ -4820,7 +4820,7 @@ a:hover {
 
 /* Tương phản cao cho các Badge và Chỉ báo */
 [data-theme="dark"] .card-status-badge {
-  background-color: #0f192d;
+  background-color: var(--color-bg-subtle);
   color: #cbd5e1;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
@@ -4925,3 +4925,9 @@ a:hover {
 
 
 
+
+/* Trạng thái thiết bị theo màu: trực tuyến / giả lập / mất kết nối (đặt cuối file để thắng các luật trung tính ở trên). */
+.card-status-badge.is-online { color: var(--color-success); background-color: var(--color-success-bg); border-color: var(--color-success-border); }
+.card-status-badge.is-simulated,
+.live-device-badge.is-simulated:not(.is-live) { color: var(--color-warning); background-color: var(--color-warning-bg); border-color: var(--color-warning-border); }
+.card-status-badge.is-offline { color: var(--color-danger); background-color: var(--color-danger-bg); border-color: var(--color-danger-border); }

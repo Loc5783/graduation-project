@@ -8,6 +8,7 @@ import { updateProfileService } from '../../services/accountService.js';
 import { isPreviewMode } from '../../services/authService.js';
 import { getDeviceIcon, LockIcon } from '../../shared/components/AuthIcons.jsx';
 import ChangePasswordDialog from './ChangePasswordDialog.jsx';
+import { HIDDEN_DEVICE_IDS } from '../../utils/deviceBundles.js';
 
 /**
  * Tạo chữ cái đại diện (Avatar Initials) từ họ tên với hỗ trợ Unicode đầy đủ
@@ -261,9 +262,9 @@ export default function AccountSettings() {
   };
 
   const myDevices = useMyDevices();
-  const ownedDevices = myDevices?.isProvided
+  const ownedDevices = (myDevices?.isProvided
     ? (Array.isArray(myDevices.devices) ? myDevices.devices.map((d) => d.id) : [])
-    : (Array.isArray(currentUser?.owned) ? currentUser.owned : []);
+    : (Array.isArray(currentUser?.owned) ? currentUser.owned : [])).filter((id) => !HIDDEN_DEVICE_IDS.has(id));
 
   return (
     <div className="settings-section account-settings-page">

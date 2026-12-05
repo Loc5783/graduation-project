@@ -13,7 +13,7 @@ export function createEnvironmentSensorBridge(
   return {
     start() {
       if (client || stopped) return false;
-      const mqttUrl = env.MQTT_URL || 'mqtt://broker.emqx.io:1883';
+      const mqttUrl = env.MQTT_URL || 'mqtt://127.0.0.1:1883';
       
       const options = {
         clientId: env.MQTT_ENV_CLIENT_ID || `shp-env-${randomUUID().slice(0, 8)}`,

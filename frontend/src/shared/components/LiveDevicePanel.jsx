@@ -7,7 +7,8 @@ import './LiveDevicePanel.css';
 const NAMES = {
   'smart-door-lock': ['Khóa cửa', 'Door lock'], 'window-sensor': ['Cửa sổ', 'Window'],
   'smart-bin': ['Thùng rác', 'Smart bin'], 'environment-sensor': ['Môi trường', 'Environment'],
-  'smart-plug': ['Ổ cắm', 'Smart plug'], 'smart-speaker': ['Loa thông minh', 'Smart speaker']
+  'smart-plug': ['Hẹn giờ thiết bị thông minh', 'Smart Device Timer'], 'smart-speaker': ['Loa thông minh', 'Smart speaker'],
+  'ai-nha': ['Trợ lý AI Nhà', 'Home AI'], fan: ['Quạt bếp', 'Kitchen fan'], lights: ['Đèn 5 khu vực', 'Lights (5 zones)']
 };
 export const DEVICE_FIELD_LABELS = {
   doorOpen: ['Cửa mở', 'Door open'], locked: ['Đã khóa', 'Locked'], lockState: ['Khóa', 'Lock'],
@@ -29,8 +30,17 @@ export const DEVICE_FIELD_LABELS = {
   relay: ['Rơ-le đèn', 'Light relay'], fan: ['Rơ-le quạt', 'Fan relay'],
   auto: ['Tự động', 'Automatic'], auto_mode: ['Tự động', 'Automatic'],
   light: ['Ánh sáng', 'Light'], overload: ['Quá tải', 'Overload'],
-  command: ['Lệnh giọng nói', 'Voice command'], result: ['Kết quả lệnh', 'Command result'], time: ['Thời gian', 'Time']
+  command: ['Lệnh giọng nói', 'Voice command'], result: ['Kết quả lệnh', 'Command result'], time: ['Thời gian', 'Time'],
+  windowOpen: ['Cửa sổ mở', 'Window open'], servo: ['Động cơ cửa sổ', 'Window servo'], closeFailed: ['Đóng thất bại', 'Close failed'],
+  alertText: ['Cảnh báo', 'Alert'], warmupRemainingMs: ['Còn sấy (ms)', 'Warm-up left (ms)'], on: ['Đang chạy', 'Running'],
+  reason: ['Lý do', 'Reason'], sensorOnline: ['Cảm biến bếp kết nối', 'Kitchen sensor online'], noiseFloor: ['Mức ồn nền', 'Noise floor'],
+  uptimeMs: ['Thời gian chạy (ms)', 'Uptime (ms)'], rooms: ['Đèn đang bật', 'Lights on']
 };
+
+function formatRooms(rooms, en) {
+  const lit = rooms.filter((room) => room.on).map((room) => room.name || room.id || `#${room.index}`);
+  return lit.length ? lit.join(', ') : (en ? 'All off' : 'Tắt hết');
+}
 
 function guideForReading(device) {
   if (!device || device.collectionEnabled === false || device.awaitingNewReading) return null;
@@ -84,21 +94,23 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
       const device = devices.find(d => d.id === id);
       const hasData = device?.data && Object.keys(device.data).length > 0;
       const guideType = loading || error ? null : guideForReading(device);
-      let status = word('Chưa có số đo', 'No readings yet');
+      let status = word('Mất kết nối', 'Disconnected');
       if (device?.collectionEnabled === false) status = word('Tạm dừng thu thập', 'Collection paused');
       else if (loading) status = word('Đang tải…', 'Loading…');
       else if (error) status = word('Chưa xác nhận', 'Unconfirmed');
+      else if (device?.simulated && device.fresh) status = word('Giả lập', 'Simulated');
       else if (device?.fresh) status = word('Trực tuyến', 'Online');
-      else if (hasData) status = word('Dữ liệu cũ', 'Last reading');
+      else if (hasData) status = word('Mất kết nối · Dữ liệu cũ', 'Disconnected · Last reading');
       return <article key={id} className="live-device-card">
         <div className="live-device-heading"><h3>{NAMES[id]?.[en ? 1 : 0] || id}</h3>
-          <span className={`live-device-badge ${device?.fresh && !loading && !error && device.collectionEnabled !== false ? 'is-live' : ''}`}>{status}</span></div>
+          <span className={`live-device-badge ${device?.simulated && device.fresh ? 'is-simulated' : device?.fresh && !loading && !error && device.collectionEnabled !== false ? 'is-live' : ''}`}>{status}</span></div>
         {device?.collectionEnabled === false ? <p>{word('Chủ sở hữu đã tắt thu thập dữ liệu trên máy chủ.', 'The owner paused server-side data collection.')}</p>
           : device?.awaitingNewReading ? <p>{word('Đang chờ bản tin mới sau khi nhận thiết bị.', 'Waiting for a new reading after device pairing.')}</p>
           : hasData ? <dl>{Object.entries(device.data).map(([key, value]) => <div key={key}>
-          <dt>{DEVICE_FIELD_LABELS[key]?.[en ? 1 : 0] || key}</dt><dd>{typeof value === 'boolean' ? (value ? word('Có', 'Yes') : word('Không', 'No')) : String(value)}</dd>
+          <dt>{DEVICE_FIELD_LABELS[key]?.[en ? 1 : 0] || key}</dt><dd>{typeof value === 'boolean' ? (value ? word('Có', 'Yes') : word('Không', 'No')) : Array.isArray(value) ? formatRooms(value, en) : String(value)}</dd>
         </div>)}</dl> : <p>{word('Chưa nhận được dữ liệu từ thiết bị.', 'No device readings received.')}</p>}
         {device?.ageSeconds !== null && device?.ageSeconds !== undefined && <small>{word('Cập nhật cách đây', 'Last update')} {Math.floor(device.ageSeconds)} {word('giây', 'seconds')}{!device.fresh && hasData ? word(' · Dữ liệu cũ', ' · Stale data') : ''}</small>}
+        {device?.simulated && device.fresh && <small className="live-device-simulated-note">{word('Số liệu do script giả lập tạo ra, không phải thiết bị thật. Không được lưu vào lịch sử hay cảnh báo.', 'Readings come from the simulator script, not a real device. They are not stored in history or alerts.')}</small>}
         {id === 'environment-sensor' && <small>{word('Gas là giá trị ADC, chưa phải ppm đã hiệu chuẩn.', 'Gas is an ADC reading, not calibrated ppm.')}</small>}
         {id === 'smart-door-lock' && <small>{word('Lệnh servo không xác nhận chốt khóa đã chuyển động thực tế.', 'Servo commands do not confirm physical bolt movement.')}</small>}
         {id === 'smart-plug' && <small>{word('Trạng thái rơ-le không xác nhận tải hoặc thiết bị đang chạy thực tế.', 'Relay status does not confirm physical load or running appliance.')}</small>}

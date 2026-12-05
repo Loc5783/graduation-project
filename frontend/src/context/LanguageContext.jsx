@@ -119,9 +119,12 @@ export const dictionary = {
     // Device Names (5 Smart Devices)
     device_smart_door_lock: 'Khóa cửa thông minh',
     device_smart_speaker: 'Loa thông minh',
+    device_ai_nha: 'Trợ lý AI',
+    device_fan: 'Quạt bếp',
+    device_lights: 'Đèn 5 khu vực',
     device_window_sensor: 'Cảm biến cửa sổ',
     device_smart_plug: 'Hẹn giờ thiết bị thông minh',
-    device_environment_sensor: 'Cảm biến môi trường',
+    device_environment_sensor: 'Nhà bếp',
 
     // Auth - Common
     email_label: 'Email',
@@ -241,7 +244,7 @@ export const dictionary = {
     overview_subtitle: 'Theo dõi và quản lý dữ liệu riêng tư của các thiết bị trong nhà bạn.',
     overview_section_title: 'Danh sách thiết bị trong hệ thống',
     overview_owner_prefix: 'Người phụ trách:',
-    overview_status_no_data: 'Chưa kết nối dữ liệu',
+    overview_status_no_data: 'Mất kết nối',
     overview_btn_details: 'Chi tiết & Cấu hình →',
     empty_state_title: 'Chưa kết nối dữ liệu',
     empty_state_desc: 'Hệ thống chưa nhận được dữ liệu cảm biến từ các thiết bị thông minh.',
@@ -571,9 +574,12 @@ export const dictionary = {
     // Device Names (5 Smart Devices)
     device_smart_door_lock: 'Smart Door Lock',
     device_smart_speaker: 'Smart Speaker',
+    device_ai_nha: 'AI Assistant',
+    device_fan: 'Kitchen Fan',
+    device_lights: 'Lights (5 zones)',
     device_window_sensor: 'Window Sensor',
     device_smart_plug: 'Smart Device Timer',
-    device_environment_sensor: 'Environment Sensor',
+    device_environment_sensor: 'Kitchen',
 
     // Auth - Common
     email_label: 'Email',
@@ -693,7 +699,7 @@ export const dictionary = {
     overview_subtitle: 'Monitor and manage privacy data for devices in your home.',
     overview_section_title: 'System Devices',
     overview_owner_prefix: 'Owner:',
-    overview_status_no_data: 'No data connected',
+    overview_status_no_data: 'Disconnected',
     overview_btn_details: 'Details & Config →',
     empty_state_title: 'No data connected',
     empty_state_desc: 'The system has not received sensor telemetry from smart devices yet.',

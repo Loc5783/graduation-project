@@ -16,7 +16,10 @@ const catalog = [
   ['LOTM01', 'smart-speaker'],
   ['CBCC01', 'window-sensor'],
   ['OCTM01', 'smart-plug'],
-  ['CBMT01', 'environment-sensor']
+  ['CBMT01', 'environment-sensor'],
+  ['AINH01', 'ai-nha'],
+  ['QUAT01', 'fan'],
+  ['DEN501', 'lights']
 ];
 
 async function main() {
@@ -28,12 +31,22 @@ async function main() {
     if (RegisteredDevice.db.name !== 'smart_home_privacy') throw new Error('This script is restricted to the local smart_home_privacy database.');
     const existing = await RegisteredDevice.find({ $or: [{ code: { $in: catalog.map(([code]) => code) } },
       { deviceId: { $in: catalog.map(([, id]) => id) } }] }).select('code deviceId').lean();
-    if (existing.length) throw new Error('A catalog entry already exists; no codes were changed.');
-    const rows = await Promise.all(catalog.map(async ([code, deviceId]) => {
+    // Chỉ tạo mã cho thiết bị còn thiếu; không bao giờ đổi mã/secret đã cấp.
+    const missing = catalog.filter(([code, deviceId]) =>
+      !existing.some((doc) => doc.code === code || doc.deviceId === deviceId));
+    if (!missing.length) {
+      console.log('All catalog devices are already provisioned; nothing changed.');
+      return;
+    }
+    const rows = await Promise.all(missing.map(async ([code, deviceId]) => {
       const secret = crypto.randomBytes(12).toString('base64url');
       return { code, deviceId, secret, claimSecretHash: await hashPairingSecret(secret) };
     }));
-    const filePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../device-pairing-codes.local.txt');
+    // File mã cũ giữ nguyên; lần cấp bổ sung ghi sang file mới (cũng bị .gitignore chặn).
+    const fileName = existing.length
+      ? `device-pairing-codes-${new Date().toISOString().slice(0, 10)}-${Date.now()}.local.txt`
+      : 'device-pairing-codes.local.txt';
+    const filePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', fileName);
     const handle = await open(filePath, 'wx', 0o600);
     try {
       await handle.writeFile('PRIVATE — do not commit. Print and attach the matching secret to each device.\n' +

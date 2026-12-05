@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 // unit of the same type needs its own topic before it can be registered here.
 export const DEVICE_TYPES = Object.freeze([
   'smart-bin', 'smart-door-lock', 'smart-speaker', 'window-sensor',
-  'smart-plug', 'environment-sensor'
+  'smart-plug', 'environment-sensor', 'ai-nha', 'fan', 'lights'
 ]);
 
 const schema = new mongoose.Schema({

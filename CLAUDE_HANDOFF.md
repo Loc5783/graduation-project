@@ -1,4 +1,4 @@
-# Smart Home Privacy Dashboard — Handover for Claude
+e# Smart Home Privacy Dashboard — Handover for Claude
 
 Updated: 2026-12-01
 
@@ -19,15 +19,15 @@ Open that existing folder in Claude Desktop/Claude Code (or whichever Claude cod
 
 ## What the project contains
 
-| Folder | Purpose |
-|---|---|
-| `backend/` | Node.js/Express API, MongoDB models, session authentication, device ownership/sharing, privacy/export, notifications, incidents, maintenance, support and push services. |
-| `frontend/` | React + Vite web dashboard, account flows, settings, device dashboards, live state and privacy UI. |
-| `mobile/` | Expo/React Native Android app, authentication, device dashboard/details, alerts, notifications and settings. |
-| `iot/firmware/` | ESP32 firmware projects for environment sensor, smart bin, curtain, door lock, smart plug, speaker and window sensor. |
-| `iot/gateway/` | Python gateway/bridge between MQTT and the backend-facing live-device flow. |
-| `iot/mqtt/` | Mosquitto configuration and local broker support files. Treat local credential/config files as secrets. |
-| `docs/` | Architecture, design, MQTT topics, device ownership, local run instructions and prior handoff/review notes. Some reports are historical; verify their claims against current source and runtime. |
+| Folder          | Purpose                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backend/`      | Node.js/Express API, MongoDB models, session authentication, device ownership/sharing, privacy/export, notifications, incidents, maintenance, support and push services.                         |
+| `frontend/`     | React + Vite web dashboard, account flows, settings, device dashboards, live state and privacy UI.                                                                                               |
+| `mobile/`       | Expo/React Native Android app, authentication, device dashboard/details, alerts, notifications and settings.                                                                                     |
+| `iot/firmware/` | ESP32 firmware projects for environment sensor, smart bin, curtain, door lock, smart plug, speaker and window sensor.                                                                            |
+| `iot/gateway/`  | Python gateway/bridge between MQTT and the backend-facing live-device flow.                                                                                                                      |
+| `iot/mqtt/`     | Mosquitto configuration and local broker support files. Treat local credential/config files as secrets.                                                                                          |
+| `docs/`         | Architecture, design, MQTT topics, device ownership, local run instructions and prior handoff/review notes. Some reports are historical; verify their claims against current source and runtime. |
 
 The web device modules are registered under `frontend/src/modules/` (including `smart-bin`, `smart-door-lock`, `smart-speaker`, `window-sensor`, `smart-plug`, and `environment-sensor`). The recent UI wording request was to present the smart plug as a **smart device timer**; preserve the underlying device ID and telemetry contract unless the owner asks to change them.
 
