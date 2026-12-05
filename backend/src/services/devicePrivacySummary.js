@@ -32,6 +32,20 @@ export const DETAILED_DATA_CATALOG = Object.freeze({
   'smart-speaker': [
     { key: 'command', label: 'Lệnh điều khiển loa', description: 'Lệnh văn bản hoặc âm thanh đã xử lý qua Gateway.', hardwareType: 'Bộ phát âm thanh DAC/I2S' },
     { key: 'result', label: 'Kết quả phát âm thanh', description: 'Trạng thái phát thành công hoặc lỗi.', hardwareType: 'Phần mềm phát thanh' }
+  ],
+  'ai-nha': [
+    { key: 'state', label: 'Trạng thái trợ lý', description: 'Đang khởi động, đang nghe hay đang phát tiếng. Không lưu nội dung câu nói.', hardwareType: 'ESP32-S3 + mic INMP441' },
+    { key: 'noiseFloor', label: 'Mức ồn nền', description: 'Một con số mức ồn trung bình của micro, không phải bản ghi âm.', hardwareType: 'Micro I2S INMP441' },
+    { key: 'wifiRssi', label: 'Tín hiệu Wi-Fi (dBm)', description: 'Cường độ sóng Wi-Fi của mạch.', hardwareType: 'Mô-đun Wi-Fi ESP32-S3' }
+  ],
+  fan: [
+    { key: 'on', label: 'Quạt đang chạy', description: 'Trạng thái rơ-le cấp điện cho quạt.', hardwareType: 'Rơ-le' },
+    { key: 'mode', label: 'Chế độ', description: 'Tự động theo cảm biến bếp, hoặc bật/tắt tay.', hardwareType: 'Phần mềm ESP32' },
+    { key: 'reason', label: 'Lý do bật/tắt', description: 'Ví dụ có gas hoặc nhiệt độ cao, lấy từ cảm biến bếp.', hardwareType: 'Phần mềm ESP32' }
+  ],
+  lights: [
+    { key: 'rooms', label: 'Trạng thái đèn từng khu', description: 'Đèn của 5 khu vực đang sáng hay tắt.', hardwareType: 'Đầu ra GPIO ESP32' },
+    { key: 'wifiRssi', label: 'Tín hiệu Wi-Fi (dBm)', description: 'Cường độ sóng Wi-Fi của mạch.', hardwareType: 'Mô-đun Wi-Fi ESP32' }
   ]
 });
 

@@ -87,8 +87,6 @@ export function useSmartBinHistory() {
       prevSensorOkRef.current = sensorOkNow;
       prevFullAlertRef.current = isFullAlert;
 
-      const initLidText = lidNow === true ? 'Mở' : (lidNow === false ? 'Đóng' : 'Chưa rõ');
-      const initLidTextEn = lidNow === true ? 'Open' : (lidNow === false ? 'Closed' : 'Unknown');
 
       setEvents([
         {
@@ -99,10 +97,10 @@ export function useSmartBinHistory() {
           title: 'Bắt đầu phiên quan sát thùng rác',
           titleEn: 'Smart bin observation started',
           detail: liveNow
-            ? `Cảm biến: ${sensorOkNow ? 'Bình thường' : 'Lỗi siêu âm'}, Mức đầy: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Không đọc được'}, Nắp: ${initLidText}.`
+            ? `Cảm biến: ${sensorOkNow ? 'Bình thường' : 'Lỗi siêu âm'}, Mức đầy: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Không đọc được'}`
             : 'Đang đợi bản tin telemetry từ thùng rác...',
           detailEn: liveNow
-            ? `Sensor: ${sensorOkNow ? 'OK' : 'Error'}, Fill: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Unreadable'}, Lid: ${initLidTextEn}.`
+            ? `Sensor: ${sensorOkNow ? 'OK' : 'Error'}, Fill: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Unreadable'}`
             : 'Awaiting telemetry packet from smart bin...',
           level: liveNow ? 'info' : 'neutral'
         }

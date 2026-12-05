@@ -89,7 +89,7 @@ export default function EnvironmentVisualizer({
           <span>
             {isDanger
               ? (isEn ? `DANGER: Gas ADC ${gasRaw} exceeded danger threshold (>=2200). Buzzer continuously sounding!` : `BÁO ĐỘNG ĐỎ: Gas ${gasRaw} ADC vượt ngưỡng nguy hiểm (>=2200). Còi đang kêu liên tục!`)
-              : (isEn ? `WARNING: Gas ADC ${gasRaw} exceeded warning threshold (>=1200). Buzzer pulsing.` : `CẢNH BÁO: Gas ${gasRaw} ADC vượt ngưỡng cảnh báo (>=1200). Còi ngắt quãng.`)}
+              : (isEn ? `WARNING: Gas ADC ${gasRaw} exceeded the warning threshold. Buzzer pulsing.` : `CẢNH BÁO: Gas ${gasRaw} ADC vượt ngưỡng cảnh báo. Còi ngắt quãng.`)}
           </span>
         </div>
       )}
@@ -135,7 +135,7 @@ export default function EnvironmentVisualizer({
           <line x1="186" y1="111" x2="214" y2="139" stroke="#64748b" strokeWidth="1" />
           <line x1="186" y1="139" x2="214" y2="111" stroke="#64748b" strokeWidth="1" />
 
-          {/* Cảm biến nhiệt ẩm DHT22 màu trắng đục nằm cạnh bên */}
+          {/* Cảm biến nhiệt ẩm DHT11 màu trắng đục nằm cạnh bên */}
           <rect x="145" y="175" width="28" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
           <line x1="151" y1="182" x2="167" y2="182" stroke="#64748b" strokeWidth="1.2" />
           <line x1="151" y1="188" x2="167" y2="188" stroke="#64748b" strokeWidth="1.2" />
@@ -166,7 +166,7 @@ export default function EnvironmentVisualizer({
 
           {/* Nhãn thiết bị */}
           <text x="200" y="245" textAnchor="middle" fill="#94a3b8" fontSize="11" fontWeight="600">
-            {isEn ? 'MQ-2 & DHT22 SENSOR HUB' : 'TRẠM CẢM BIẾN MQ-2 & DHT22'}
+            {isEn ? 'MQ-2 & DHT11 SENSOR HUB' : 'TRẠM CẢM BIẾN MQ-2 & DHT11'}
           </text>
         </svg>
       </div>
@@ -180,8 +180,8 @@ export default function EnvironmentVisualizer({
         </svg>
         <span>
           {isEn
-            ? 'Calibration Notice: Gas value is raw 12-bit ADC (0–4095), not calibrated ppm. Safe: <1200, Warning: 1200–2200, Danger: >=2200.'
-            : 'Chú thích đo lường: Gas là giá trị ADC thô 12-bit (0–4095), chưa phải nồng độ ppm đã hiệu chuẩn. An toàn: <1200, Cảnh báo: 1200–2200, Nguy hiểm: >=2200.'}
+            ? 'Calibration Notice: Gas value is raw 12-bit ADC (0–4095), not calibrated ppm. Safe: <1200, Warning: 1200–2200, Danger: >=2200. Temperature alarm: >=40°C.'
+            : 'Chú thích đo lường: Gas là giá trị ADC thô 12-bit (0–4095), chưa phải nồng độ ppm đã hiệu chuẩn. An toàn: <1200, Cảnh báo: 1200–2200, Nguy hiểm: >=2200. Nhiệt độ: >=40°C thì còi kêu.'}
         </span>
       </div>
     </div>

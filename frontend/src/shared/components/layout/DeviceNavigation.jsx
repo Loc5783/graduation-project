@@ -2,15 +2,17 @@ import { NavLink } from 'react-router-dom';
 import { getDeviceDisplayName } from '../../../context/LanguageContext.jsx';
 import { deviceRegistry } from '../../../modules/registry.js';
 import { partitionDevicesByAccess } from '../../../utils/deviceGroups.js';
+import { bundleDeviceList } from '../../../utils/deviceBundles.js';
 import { getDeviceIcon } from '../AuthIcons.jsx';
 
 const NAVIGATION_DEVICES = [{ id: 'smart-bin', path: '/devices/smart-bin' }, ...deviceRegistry];
 
 export default function DeviceNavigation({ myDevices, t, lang }) {
   const isProvided = Boolean(myDevices?.isProvided);
-  const visibleDevices = isProvided
+  // Gộp thiết bị phụ vào mục chính (cửa sổ → khóa cửa, loa → trợ lý AI, quạt → nhà bếp)
+  const visibleDevices = bundleDeviceList(isProvided
     ? myDevices.devices
-    : [{ id: 'smart-bin', access: 'owner' }, ...deviceRegistry.map((dev) => ({ id: dev.id, access: 'owner' }))];
+    : [{ id: 'smart-bin', access: 'owner' }, ...deviceRegistry.map((dev) => ({ id: dev.id, access: 'owner' }))]);
 
   const { ownedDevices, sharedDevices } = partitionDevicesByAccess(visibleDevices);
 

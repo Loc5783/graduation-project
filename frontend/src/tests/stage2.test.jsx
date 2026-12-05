@@ -155,15 +155,19 @@ describe('Giai đoạn 2: Nối Frontend với Backend Xác thực thật', () =
   // 1. Cấu trúc Module độc lập & Registry
   // ==========================================================================
   describe('1. Cấu trúc Module thiết bị độc lập', () => {
-    it('Đăng ký đủ 5 module độc lập đúng ID và chủ sở hữu', () => {
-      expect(deviceRegistry).toHaveLength(5);
+    it('Đăng ký đủ 7 trang thiết bị (đã bỏ hẹn giờ thiết bị) đúng ID và chủ sở hữu', () => {
+      // 4 mục chính (khóa cửa, trợ lý AI, nhà bếp, đèn) + 3 thiết bị phụ vẫn có trang riêng.
+      expect(deviceRegistry).toHaveLength(7);
+      expect(deviceRegistry.find((d) => d.id === 'smart-plug')).toBeUndefined();
 
       const expectedModules = [
         { id: 'smart-door-lock', owner: 'Thành' },
         { id: 'smart-speaker', owner: 'Lộc' },
         { id: 'window-sensor', owner: 'Minh' },
-        { id: 'smart-plug', owner: 'Nhật Anh' },
-        { id: 'environment-sensor', owner: 'Quỳnh' }
+        { id: 'environment-sensor', owner: 'Quỳnh' },
+        { id: 'ai-nha', owner: 'Hệ thống IoT' },
+        { id: 'fan', owner: 'Hệ thống IoT' },
+        { id: 'lights', owner: 'Hệ thống IoT' }
       ];
 
       expectedModules.forEach((expected) => {

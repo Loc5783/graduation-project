@@ -206,14 +206,6 @@ export default function SmartBinDashboard() {
             </h3>
             <ul className="bin-feature-list">
               <li>
-                <strong>{isEn ? 'Voice Command Control:' : 'Điều khiển bằng Giọng nói:'}</strong>
-                <span>
-                  {isEn
-                    ? ' Voice commands ("OPEN THE BIN", "CLOSE THE BIN", "SET BIN TO AUTOMATIC MODE") are handled via ESP32-S3 Smart Speaker and local Gateway.'
-                    : ' Lệnh giọng nói ("OPEN THE BIN", "CLOSE THE BIN", "SET BIN TO AUTOMATIC MODE") được xử lý qua Loa thông minh và Gateway nội bộ.'}
-                </span>
-              </li>
-              <li>
                 <strong>{isEn ? 'Fill Calibration (30cm to 5cm):' : 'Hiệu chuẩn Mức rác (30cm - 5cm):'}</strong>
                 <span>
                   {isEn
@@ -272,8 +264,8 @@ export default function SmartBinDashboard() {
               <span className="bin-tech-value">home/smart-bin/telemetry</span>
             </div>
             <div className="bin-tech-field">
-              <span className="bin-tech-label">MQTT Command Topic</span>
-              <span className="bin-tech-value">home/smart-bin/command</span>
+              <span className="bin-tech-label">MQTT Alert Topic</span>
+              <span className="bin-tech-value">home/smart-bin/alert</span>
             </div>
             <div className="bin-tech-field">
               <span className="bin-tech-label">Sensor Status</span>

@@ -19,6 +19,7 @@ function alertKind(item) {
     if (gas.level === 2) return 'GAS_WARNING';
   }
   if (item.id === 'window-sensor' && item.data.alarm === true) return 'WINDOW_ALARM';
+  if (item.id === 'smart-bin' && (item.data.full === true || (typeof item.data.fillPercent === 'number' && item.data.fillPercent >= 80))) return 'BIN_FULL';
   if (item.id === 'smart-door-lock') {
     if (item.data.forcedOpen === true) return 'FORCED_OPEN';
     if (item.data.heldOpen === true) return 'HELD_OPEN';
@@ -50,6 +51,13 @@ export function getAlertDetails(item, kind) {
       message: `Khóa cửa thông minh ${item.id} phát hiện cửa bị cạy mở cưỡng bức!`
     };
   }
+  if (kind === 'TAMPER' && item.id === 'smart-door-lock') {
+    return {
+      severity: 'critical',
+      title: 'CẢNH BÁO: CỬA BỊ RUNG MẠNH',
+      message: 'Khóa cửa thông minh phát hiện rung mạnh khi đang chốt, có thể có người đang phá cửa.'
+    };
+  }
   if (kind === 'TAMPER') {
     return {
       severity: 'critical',
@@ -62,6 +70,14 @@ export function getAlertDetails(item, kind) {
       severity: 'warning',
       title: 'CẢNH BÁO CỬA SỔ MỞ BẤT THƯỜNG',
       message: `Cảm biến cửa sổ ${item.id} đang phát tín hiệu cảnh báo.`
+    };
+  }
+  if (kind === 'BIN_FULL') {
+    const pct = typeof item.data?.fillPercent === 'number' ? `${Math.round(item.data.fillPercent)}%` : 'trên 80%';
+    return {
+      severity: 'warning',
+      title: 'THÙNG RÁC ĐÃ ĐẦY',
+      message: `Thùng rác thông minh đã đầy (${pct}). Hãy đổ rác.`
     };
   }
   if (kind === 'DOOR_ALARM' || kind === 'HELD_OPEN') {
@@ -113,6 +129,11 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
       const devices = await fetchGatewayDevices({ fetchImpl, gatewayUrl });
       const observedAt = now();
       for (const item of devices) {
+        // Dữ liệu giả lập không bao giờ vào lịch sử, thông báo hay sự cố.
+        if (item.simulated) {
+          lastWritten.delete(item.id);
+          continue;
+        }
         const reg = await RegisteredDevice.findOne({ deviceId: item.id }).select('ownerUserId viewerUserIds ownershipEpoch collectionEnabled claimedAt').lean();
         if (!reg?.ownerUserId || reg.collectionEnabled === false || !readingBelongsToCurrentTenure(item, reg, observedAt.getTime())) {
           lastWritten.delete(item.id);

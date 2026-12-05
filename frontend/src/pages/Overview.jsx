@@ -1,11 +1,11 @@
 import { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext.jsx';
 import ClaimDeviceModal from '../shared/components/ClaimDeviceModal.jsx';
-import { deviceConfigs } from '../modules/configs.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useMyDevices } from '../context/MyDevicesContext.jsx';
 import { useLiveDevices } from '../context/LiveDeviceContext.jsx';
 import { partitionDevicesByAccess } from '../utils/deviceGroups.js';
+import { bundleDeviceList, HIDDEN_DEVICE_IDS, DEVICE_DISPLAY_ORDER } from '../utils/deviceBundles.js';
 import DailyBriefingCard from '../shared/components/DailyBriefingCard.jsx';
 import HouseModeSelector from '../shared/components/HouseModeSelector.jsx';
 import AiAnomalyCard from '../shared/components/AiAnomalyCard.jsx';
@@ -23,9 +23,13 @@ export default function Overview() {
   const accountId = useContext(AuthContext)?.currentUser?.id;
   const { devices: liveDevices, loading: liveLoading, error: liveError } = useLiveDevices();
   const hasMyDevicesProvider = Boolean(myDevices?.isProvided);
-  const devices = hasMyDevicesProvider
+  // Gộp thiết bị phụ vào mục chính và ẩn hẹn giờ thiết bị (xem utils/deviceBundles.js)
+  const rawDevices = (hasMyDevicesProvider
     ? myDevices.devices
-    : deviceConfigs.map((c) => ({ id: c.id, code: c.id, access: 'owner' }));
+    : DEVICE_DISPLAY_ORDER.map((id) => ({ id, code: id, access: 'owner' }))).filter((d) => !HIDDEN_DEVICE_IDS.has(d?.id));
+  const devices = bundleDeviceList(rawDevices);
+  // Số đo trực tiếp vẫn lọc theo từng ESP thật mà người dùng có quyền (kể cả thiết bị phụ đã gộp)
+  const rawByAccess = partitionDevicesByAccess(rawDevices);
   const loading = hasMyDevicesProvider ? myDevices.loading : false;
   const listUnavailable = hasMyDevicesProvider && Boolean(myDevices.error);
   const { ownedDevices, sharedDevices } = partitionDevicesByAccess(devices);
@@ -109,6 +113,7 @@ export default function Overview() {
         <div className="overview-device-groups">
           <DeviceGroupSection
             group={ownedDevices}
+            liveDeviceIds={rawByAccess.ownedDevices.map((d) => d.id)}
             access="owner"
             liveDevices={liveDevices}
             hasMyDevicesProvider={hasMyDevicesProvider}
@@ -119,6 +124,7 @@ export default function Overview() {
           />
           <DeviceGroupSection
             group={sharedDevices}
+            liveDeviceIds={rawByAccess.sharedDevices.map((d) => d.id)}
             access="viewer"
             liveDevices={liveDevices}
             hasMyDevicesProvider={hasMyDevicesProvider}

@@ -287,11 +287,19 @@
 }
 
 .env-svg-container {
-  min-height: 260px;
-  max-height: 320px;
+  height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+
+/* SVG phai co chieu cao co dinh, neu khong se tran ra ngoai va de len dong canh bao */
+.env-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 420px;
 }
 
 .env-viz-disclaimer {

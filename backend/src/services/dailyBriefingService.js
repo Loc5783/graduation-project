@@ -7,17 +7,23 @@ import { evaluateFreshness } from '../utils/deviceFreshness.js';
 const DEVICE_FRIENDLY_NAMES = {
   'smart-bin': 'Thùng rác thông minh',
   'smart-door-lock': 'Khóa cửa thông minh',
-  'smart-plug': 'Ổ cắm điện thông minh',
+  'smart-plug': 'Hẹn giờ thiết bị thông minh',
   'environment-sensor': 'Cảm biến môi trường',
-  'smart-speaker': 'Loa thông minh'
+  'smart-speaker': 'Loa thông minh',
+  'ai-nha': 'Trợ lý AI Nhà',
+  fan: 'Quạt bếp',
+  lights: 'Đèn 5 khu vực'
 };
 
 const DEVICE_FRIENDLY_NAMES_EN = {
   'smart-bin': 'Smart Trash Bin',
   'smart-door-lock': 'Smart Door Lock',
-  'smart-plug': 'Smart Power Plug',
+  'smart-plug': 'Smart Device Timer',
   'environment-sensor': 'Environment Sensor',
-  'smart-speaker': 'Smart Speaker'
+  'smart-speaker': 'Smart Speaker',
+  'ai-nha': 'Home AI Assistant',
+  fan: 'Kitchen Fan',
+  lights: 'Lights (5 zones)'
 };
 
 /**
@@ -193,16 +199,17 @@ export async function getDailyBriefing(userId, now = new Date()) {
     }
 
     if (devId === 'smart-bin') {
-      if (data.full || (typeof data.fillPercentage === 'number' && data.fillPercentage >= 90)) {
+      const binPct = typeof data.fillPercent === 'number' ? Math.round(data.fillPercent) : data.fillPercentage;
+      if (data.full || (typeof binPct === 'number' && binPct >= 80)) {
         highlights.push({
           id: `briefing-bin-full-${devId}`,
           severity: 'info',
           sourceDevice: devId,
           deviceName: devName,
-          text: `Thùng rác đã đầy (${data.fillPercentage ?? 90}%), nên dọn dẹp sớm.`,
-          enText: `Trash bin is full (${data.fillPercentage ?? 90}%), consider emptying soon.`,
+          text: `Thùng rác đã đầy (${binPct ?? 80}%), nên dọn dẹp sớm.`,
+          enText: `Trash bin is full (${binPct ?? 80}%), consider emptying soon.`,
           timestamp,
-          rawEvidence: { full: true, fillPercentage: data.fillPercentage }
+          rawEvidence: { full: true, fillPercentage: binPct }
         });
       }
     }

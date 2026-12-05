@@ -43,7 +43,7 @@ export default function EnvironmentSensorOwnerArea() {
 
   const getLevelDesc = () => {
     if (!isOnline) return 'Đang chờ ESP32 kết nối Wi-Fi và truyền dữ liệu MQTT...';
-    if (isWarmingUp) return 'Cảm biến đang gia nhiệt ổn định trong 20 giây đầu. Còi buzzer tạm khóa.';
+    if (isWarmingUp) return 'Cảm biến đang gia nhiệt ổn định trong 2 phút đầu. Còi buzzer tạm khóa.';
     if (alertLevel === 3) return 'Nồng độ gas vượt ngưỡng 2200 ADC! Còi buzzer báo động liên tục.';
     if (alertLevel === 2) return 'Nồng độ gas vượt ngưỡng 1200 ADC. Còi buzzer phát tín hiệu ngắt quãng.';
     return 'Môi trường nhà bếp thông thoáng, nhiệt độ & độ ẩm trong giới hạn an toàn.';
@@ -111,7 +111,7 @@ export default function EnvironmentSensorOwnerArea() {
               </div>
               <div className="env-meter-markers">
                 <span>0 (Sạch)</span>
-                <span>1200 (Cảnh báo)</span>
+                <span>≥1200 (Cảnh báo)</span>
                 <span>2200 (Nguy hiểm)</span>
               </div>
             </div>

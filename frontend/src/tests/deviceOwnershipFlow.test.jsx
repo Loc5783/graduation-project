@@ -410,7 +410,7 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
       await Promise.resolve();
     });
 
-    // Phụ đề động: 2 thiết bị
+    // Khóa cửa và cửa sổ là 2 mục riêng
     expect(container.querySelector('.overview-subtitle').textContent).toContain('2 thiết bị bạn có quyền theo dõi');
 
     // LiveDevicePanel có đúng 2 card
@@ -421,9 +421,11 @@ describe('Frontend Device Ownership, Pairing and Sharing Flow (Phase 2 & 3)', ()
     expect(liveTexts.some(t => t.includes('Cửa sổ'))).toBe(true);
     expect(liveTexts.some(t => t.includes('Thùng rác'))).toBe(false);
 
-    // Module cards có đúng 2 card, cả hai đều có nhãn "Chỉ xem"
+    // 2 thẻ riêng (khóa cửa, cửa sổ), cả hai có nhãn "Chỉ xem"
     const moduleCards = container.querySelectorAll('.overview-card.module-card');
     expect(moduleCards).toHaveLength(2);
+    expect(moduleCards[0].textContent).toContain('Khóa cửa thông minh');
+    expect(moduleCards[1].textContent).toContain('Cửa sổ thông minh');
     expect(moduleCards[0].textContent).toContain('Chỉ xem');
     expect(moduleCards[1].textContent).toContain('Chỉ xem');
   });

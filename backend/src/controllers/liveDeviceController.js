@@ -29,7 +29,9 @@ export function createLiveDeviceController({
       if (req.user?._id) {
         const registrations = await RegisteredDevice.find({ deviceId: { $in: devices.map(d => d.id) } }).lean();
         const byId = new Map(registrations.map(doc => [doc.deviceId, doc]));
-        for (const item of devices) {
+        // Web/app hỏi mỗi vài giây: kiểm tra quyền và ghi nhật ký đọc của các thiết bị chạy song song
+        // để thời gian phản hồi không tăng theo số thiết bị.
+        await Promise.all(devices.map(async (item) => {
           const registration = byId.get(item.id);
           const access = await deviceAccessService.getDeviceAccess(req.user._id, item.id, 'liveTelemetry');
           if (!access.canView || registration?.collectionEnabled === false) {
@@ -47,7 +49,7 @@ export function createLiveDeviceController({
             item.collectionEnabled = true;
             if (item.data) await recordDeviceRead({ device: registration, actorId: req.user._id, source: 'live' });
           }
-        }
+        }));
       }
       return res.json({ success: true, data: { devices, checkedAt: new Date().toISOString() } });
     } catch {

@@ -5,7 +5,7 @@
  */
 export const windowSensorConfig = {
   id: 'window-sensor',
-  name: 'Cảm biến cửa sổ',
+  name: 'Cửa sổ thông minh',
   owner: 'Minh',
   icon: 'window',
   mqtt: {

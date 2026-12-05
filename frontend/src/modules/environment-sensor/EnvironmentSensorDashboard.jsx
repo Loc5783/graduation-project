@@ -53,8 +53,8 @@ export default function EnvironmentSensorDashboard() {
           </div>
           <p className="env-dash-subtitle">
             {isEn
-              ? 'Real-time kitchen gas detection (MQ-2) and climate monitoring (DHT22) via internal MQTT.'
-              : 'Giám sát khí gas nhà bếp (MQ-2) và vi khí hậu (DHT22) qua broker MQTT nội bộ.'}
+              ? 'Real-time kitchen gas detection (MQ-2) and climate monitoring (DHT11) via internal MQTT.'
+              : 'Giám sát khí gas nhà bếp (MQ-2) và vi khí hậu (DHT11) qua broker MQTT nội bộ.'}
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export default function EnvironmentSensorDashboard() {
             </div>
             <p className="env-kpi-hint">
               {isLive
-                ? (isEn ? 'DHT22 Digital Sensor' : 'Cảm biến nhiệt số DHT22')
+                ? (isEn ? 'DHT11 Digital Sensor' : 'Cảm biến nhiệt số DHT11')
                 : (isEn ? 'Last known temperature (Offline)' : 'Nhiệt độ cuối (Ngoại tuyến)')}
             </p>
           </div>
@@ -210,16 +210,16 @@ export default function EnvironmentSensorDashboard() {
                 <strong>{isEn ? 'Sensor Warm-up Period:' : 'Giai đoạn Sấy nóng MQ-2:'}</strong>
                 <span>
                   {isEn
-                    ? ' During the first 20 seconds after boot, the heater coil stabilizes. Buzzer is locked to prevent false alarms.'
-                    : ' Trong 20 giây đầu sau khởi động, cuộn sấy gia nhiệt ổn định. Còi buzzer tạm khóa chống báo giả.'}
+                    ? ' During the first 2 minutes after boot, the heater coil stabilizes. Buzzer is locked to prevent false alarms.'
+                    : ' Trong 2 phút đầu sau khởi động, cuộn sấy gia nhiệt ổn định. Còi tạm khóa chống báo giả.'}
                 </span>
               </li>
               <li>
                 <strong>{isEn ? 'Hysteresis Thresholds:' : 'Ngưỡng kích hoạt có Hysteresis:'}</strong>
                 <span>
                   {isEn
-                    ? ' Warning triggers at 1200 ADC; Danger at 2200 ADC. A 100-ADC hysteresis buffer prevents rapid flapping.'
-                    : ' Cảnh báo tại 1200 ADC, Nguy hiểm tại 2200 ADC. Vùng đệm 100 ADC ngăn còi bật/tắt liên tục do nhiễu.'}
+                    ? ' Warning at 1200 ADC; Danger at 2200 ADC; temperature alarm at 40°C. A 100-ADC hysteresis buffer prevents rapid flapping.'
+                    : ' Cảnh báo từ 1200 ADC, Nguy hiểm từ 2200 ADC, nhiệt độ từ 40°C thì còi kêu. Vùng đệm 100 ADC ngăn còi bật/tắt liên tục do nhiễu.'}
                 </span>
               </li>
               <li>

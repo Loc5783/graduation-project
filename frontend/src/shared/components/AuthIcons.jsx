@@ -44,6 +44,28 @@ export function DeviceSpeakerIcon() {
   );
 }
 
+export function DeviceFanIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4" />
+      <path d="M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4" />
+      <path d="M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4" />
+      <path d="M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4" />
+    </svg>
+  );
+}
+
+export function DeviceLightIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
+      <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
+    </svg>
+  );
+}
+
 export function DeviceWindowIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -224,6 +246,12 @@ export function getDeviceIcon(deviceId) {
       return <DeviceLockIcon />;
     case 'smart-speaker':
       return <DeviceSpeakerIcon />;
+    case 'ai-nha':
+      return <DeviceSpeakerIcon />;
+    case 'fan':
+      return <DeviceFanIcon />;
+    case 'lights':
+      return <DeviceLightIcon />;
     case 'window-sensor':
       return <DeviceWindowIcon />;
     case 'smart-plug':

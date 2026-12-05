@@ -18,7 +18,8 @@ describe('admin live system status', () => {
     const res = makeRes();
     await createSystemStatusHandler({ fetchImpl })({}, res);
     expect(res.statusCode).toBe(200);
-    expect(res.body.data.devices).toHaveLength(5);
+    // 5 thiết bị cũ + ai-nha, fan, lights của firmware mới.
+    expect(res.body.data.devices).toHaveLength(8);
     expect(res.body.data.devices.find((x) => x.id === 'window-sensor')).toMatchObject({ fresh: true, ageSeconds: 2 });
     expect(res.body.data.devices.find((x) => x.id === 'smart-bin')).toMatchObject({ fresh: false, ageSeconds: null });
     expect(JSON.stringify(res.body)).not.toMatch(/powerWatt|cpuUsage|volume|pinCode/i);
