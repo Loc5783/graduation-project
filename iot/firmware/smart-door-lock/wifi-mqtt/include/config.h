@@ -6,7 +6,7 @@
 #define PIN_EXIT       2    // nut EXIT, INPUT_PULLUP, bam = LOW
 #define PIN_DOOR       7    // MC-38 cua, INPUT_PULLUP
 #define PIN_VIBRATION  4    // SW-420 DO, INPUT
-#define PIN_SERVO      15
+#define PIN_SERVO      16   // servo khoa dang cam o GPIO16
 #define SERVO_CHANNEL  0    // LEDC kenh 0, 50Hz, 14-bit
 #define SERVO_FREQ     50
 #define SERVO_BITS     14
@@ -29,8 +29,8 @@ static const char KEYMAP[4][3] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '
 #define FP_PIN_B   17
 
 // ===== Servo (lay theo smart-door-lock trong repo) =====
-#define LOCK_US    570
-#define UNLOCK_US  2425
+#define LOCK_US    500    // dau KHOA (het hanh trinh mot phia)
+#define UNLOCK_US  2750   // dau MO   (het hanh trinh phia kia)
 
 // ===== Mac dinh =====
 #if __has_include("secrets.h")

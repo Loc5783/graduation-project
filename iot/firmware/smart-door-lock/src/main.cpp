@@ -1,354 +1,308 @@
-// KHOA CUA THONG MINH - ESP32-S3, chay offline (khong Wi-Fi / MQTT)
-// Mo cua bang: the RFID, van tay, PIN + '#', hoac nut EXIT ben trong.
-// Menu: nhap PIN roi bam '*'  ->  1 The | 2 VanTay | 3 PIN | 4 Xoa the | 5 Xoa van tay | # thoat
+// KHOA CUA DON GIAN - ESP32-S3, khong Wi-Fi
+// - Bam so: man OLED hien ma dang nhap. '*' xoa, '#' xac nhan.
+// - Dung ma (hoac van tay / the da luu / nut EXIT): man hien "MO CUA", servo quay tu 0 do den het hanh trinh.
+// - MC-38: cua mo roi dong lai -> man hien "Can chot cua" -> 2 s sau servo tu chot.
+//   Mo chot ma khong ai mo cua trong 10 s -> tu chot lai.
+// - Cua bi mo khi dang chot -> coi bao dong.
 #include <Arduino.h>
+#include <Wire.h>
 #include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SH110X.h>
+#include "U8g2_for_Adafruit_GFX.h"   // font tieng Viet co dau
 #include <MFRC522.h>
 #include <Adafruit_Fingerprint.h>
-#include <Preferences.h>
-#include "config.h"
+#include <driver/gpio.h>
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef DEFAULT_CARDS
+#define DEFAULT_CARDS ""
+#endif
 
+// ===== Chan =====
+#define PIN_SERVO   16   // servo chot (day cam)
+#define PIN_DOOR    7    // MC-38, INPUT_PULLUP: cham nhau (cua dong) = LOW
+#define PIN_EXIT    2    // nut EXIT, bam = LOW
+#define PIN_BUZZER  3    // coi kich muc THAP
+#define PIN_VIB     4    // cam bien rung SW-420 (DO), rung = HIGH
+#define RFID_SCK 12
+#define RFID_MISO 13
+#define RFID_MOSI 11
+#define RFID_SS 9
+#define RFID_RST 14
+#define FP_A 18
+#define FP_B 17
+static const uint8_t ROW_PINS[4] = {48, 47, 42, 41};
+static const uint8_t COL_PINS[3] = {40, 39, 38};
+static const char KEYMAP[4][3] = {{'1','2','3'}, {'4','5','6'}, {'7','8','9'}, {'*','0','#'}};
+// Chan co the noi man OLED (tu do tim luc khoi dong)
+static const uint8_t OLED_CAND[] = {5, 6, 1, 8, 10, 15, 21, 45, 46};
+
+// ===== Cai dat =====
+#define PIN_CODE        "1234"
+#define LOCK_US         500     // 0 do = CHOT
+#define UNLOCK_US       2750    // het hanh trinh = MO
+#define CLOSE_LOCK_MS   500     // cua dong du 0.5 s thi chot (loc cua cham roi bat ra)
+#define NO_OPEN_LOCK_MS 10000
+#define VIB_WINDOW_MS   1000    // dem xung rung trong 1 s
+#define VIB_PULSES      4       // >= 4 lan doi muc/1 s khi dang chot = rung manh -> bao dong
+
+Adafruit_SH1106G oled(128, 64, &Wire, -1);   // OLED 1.3" chip SH1106
+static bool oledOk = false;
+static U8G2_FOR_ADAFRUIT_GFX vn;   // ve chu tieng Viet len man
 static MFRC522 rfid(RFID_SS, RFID_RST);
 static HardwareSerial fpSerial(1);
 static Adafruit_Fingerprint finger(&fpSerial);
-static Preferences prefs;
-
 static bool fpOk = false;
-static String cards;          // "UID1,UID2,..."
-static String pin;
-static String input;
-static uint32_t lastKeyAt = 0;
 
 static bool locked = true;
-static uint32_t unlockedAt = 0;
-static uint8_t wrong = 0;
-static uint32_t lockoutUntil = 0;
-static uint32_t alarmUntil = 0;
+static bool doorWasOpened = false;
+static uint32_t unlockedAt = 0, closedAt = 0, alarmUntil = 0, msgUntil = 0;
+static String input;
+static volatile uint32_t vibEdges = 0;
+static void IRAM_ATTR onVib() { vibEdges++; }
 
-// ---------- Hien thi (ban goc co Wire nhung khong ro man hinh -> in Serial) ----------
-static void show(const char *line1, const char *line2 = "") {
-  Serial.printf("[MAN HINH] %s%s%s\n", line1, *line2 ? " | " : "", line2);
+// ---------- Man hinh ----------
+static void show(const char *big, const char *small = "") {
+  Serial.printf("[MAN HINH] %s | %s\n", big, small);
+  if (!oledOk) return;
+  oled.clearDisplay();
+  vn.setFont(u8g2_font_unifont_t_vietnamese1);   // 16 px, ~16 ky tu/dong
+  vn.setForegroundColor(SH110X_WHITE);
+  vn.setCursor(0, 13); vn.print(locked ? "Khóa: Đã chốt" : "Khóa: Đang mở");
+  oled.drawLine(0, 16, 127, 16, SH110X_WHITE);
+  vn.setCursor(0, 37); vn.print(big);
+  vn.setCursor(0, 60); vn.print(small);
+  oled.display();
+}
+static void showIdle() { show(locked ? "Nhập mã" : "Cửa đang mở", locked ? "Số + #   * xóa" : ""); }
+static void showMsg(const char *big, const char *small = "", uint32_t ms = 2000) { show(big, small); msgUntil = millis() + ms; }
+
+static bool probe(uint8_t addr) { Wire.beginTransmission(addr); return Wire.endTransmission() == 0; }
+static void releasePins() { for (uint8_t p : OLED_CAND) gpio_reset_pin((gpio_num_t)p); }
+
+static bool findOled() {
+  for (uint8_t sda : OLED_CAND) for (uint8_t scl : OLED_CAND) {
+    if (sda == scl) continue;
+    releasePins();
+    Wire.begin(sda, scl, 100000);
+    Wire.setTimeOut(5);
+    // chi chap nhan khi 0x3C/0x3D tra loi con dia chi khac thi khong (tranh day bi keo xuong)
+    bool hit = (probe(0x3C) || probe(0x3D)) && !probe(0x11) && !probe(0x50);
+    uint8_t addr = probe(0x3C) ? 0x3C : 0x3D;
+    if (hit) {
+      Serial.printf("[OLED] thay man 0x%02X: SDA=%d SCL=%d\n", addr, sda, scl);
+      Wire.setClock(400000);
+      bool ok = oled.begin(addr, true);
+      vn.begin(oled);
+      Wire.setClock(400000);   // ve man nhanh, khong lam cham vong xu ly
+      return ok;
+    }
+    Wire.end();
+  }
+  releasePins();
+  return false;
 }
 
-// ---------- Coi (kich muc thap) ----------
+// ---------- Coi / servo ----------
 static void buzzer(bool on) { digitalWrite(PIN_BUZZER, on ? LOW : HIGH); }
-static void beep(uint16_t ms = 80, uint8_t times = 1) {
-  for (uint8_t i = 0; i < times; i++) { buzzer(true); delay(ms); buzzer(false); if (i + 1 < times) delay(ms); }
+static void beep(uint16_t ms, uint8_t n = 1) {
+  for (uint8_t i = 0; i < n; i++) { buzzer(true); delay(ms); buzzer(false); if (i + 1 < n) delay(ms); }
 }
-static void beepOk() { beep(80, 2); }
-static void beepFail() { beep(400, 1); }
-
-// ---------- Servo ----------
-static void servoUs(uint32_t us) {
-  ledcWrite(SERVO_CHANNEL, (uint32_t)((uint64_t)us * ((1UL << SERVO_BITS) - 1) / 20000UL));
+#define SERVO_CH 4   // kenh LEDC rieng cho servo
+static void servoUs(uint32_t us) { ledcWrite(SERVO_CH, (uint32_t)((uint64_t)us * 16383 / 20000)); }
+// Quay NHANH nhung khong nhay thang (~0.45 s): nhay thang lam servo keo dong lon -> sut ap, board reset
+static int curUs = LOCK_US;
+static void servoMove(int target) {
+  int step = target > curUs ? 40 : -40;
+  while (abs(target - curUs) > 40) { curUs += step; servoUs(curUs); delay(8); }
+  curUs = target; servoUs(curUs);
 }
-static bool doorClosed() { return digitalRead(PIN_DOOR) == DOOR_CLOSED_LEVEL; }
 
 static void unlockDoor(const char *by) {
-  locked = false;
-  unlockedAt = millis();
-  wrong = 0;
-  alarmUntil = 0;
-  buzzer(false);
-  servoUs(UNLOCK_US);
-  Serial.printf("[CUA] MO bang %s\n", by);
-  show("Moi vao", by);
-  beepOk();
+  locked = false; doorWasOpened = false; unlockedAt = millis(); alarmUntil = 0; buzzer(false);
+  servoMove(UNLOCK_US);
+  Serial.printf("[KHOA] MO CUA bang %s\n", by);
+  showMsg("MỞ CỬA", by, 3000);
+  beep(80, 2);
 }
-
-static void lockDoor() {
+static void lockDoor(const char *why) {
   locked = true;
-  servoUs(LOCK_US);
-  Serial.println("[CUA] Da khoa");
-  show("# mo cua  * menu");
-}
-
-static void wrongAttempt(const char *what) {
-  wrong++;
-  Serial.printf("[CUA] Sai %s (%u/%u)\n", what, wrong, MAX_WRONG);
-  show("Sai!", what);
-  beepFail();
-  if (wrong >= MAX_WRONG) {
-    wrong = 0;
-    lockoutUntil = millis() + LOCKOUT_MS;
-    show("Sai qua nhieu, cho...", "Tam khoa 30 giay");
-    beep(150, 5);
-  }
-}
-
-static void startAlarm(const char *l1, const char *l2) {
-  if (millis() < alarmUntil) return;
-  alarmUntil = millis() + ALARM_MS;
-  Serial.printf("[BAO DONG] %s - %s\n", l1, l2);
-  show(l1, l2);
-}
-
-// ---------- Luu tru ----------
-static void saveCards() { prefs.putString("cards", cards); }
-static bool cardKnown(const String &uid) {
-  return (String(",") + cards + ",").indexOf(String(",") + uid + ",") >= 0;
-}
-
-// UID dang HEX khong dem so 0 (giong ban goc, vi du "BAD8EC6")
-static String uidString() {
-  String s;
-  for (byte i = 0; i < rfid.uid.size; i++) s += String(rfid.uid.uidByte[i], HEX);
-  s.toUpperCase();
-  return s;
+  servoMove(LOCK_US);
+  Serial.printf("[KHOA] DA CHOT (%s)\n", why);
+  showMsg("ĐÃ CHỐT", why);
+  beep(60);
 }
 
 // ---------- Ban phim ----------
+// Chan tu do co the la day cot ban phim cam lech (de do)
+static const uint8_t KP_EXTRA[] = {1, 8, 10, 15, 21, 45, 46, 0};
 static char scanKey() {
   for (uint8_t r = 0; r < 4; r++) {
-    pinMode(ROW_PINS[r], OUTPUT);
-    digitalWrite(ROW_PINS[r], LOW);
-    delayMicroseconds(30);
-    for (uint8_t c = 0; c < 3; c++) {
-      if (digitalRead(COL_PINS[c]) == LOW) {
-        pinMode(ROW_PINS[r], INPUT);
-        return KEYMAP[r][c];
+    pinMode(ROW_PINS[r], OUTPUT); digitalWrite(ROW_PINS[r], LOW); delayMicroseconds(30);
+    for (uint8_t c = 0; c < 3; c++)
+      if (digitalRead(COL_PINS[c]) == LOW) { pinMode(ROW_PINS[r], INPUT_PULLUP); return KEYMAP[r][c]; }
+    for (uint8_t p : KP_EXTRA) {
+      if (digitalRead(p) == LOW) {
+        static uint32_t lastReport = 0;
+        if (millis() - lastReport > 500) {
+          lastReport = millis();
+          char buf[32];
+          snprintf(buf, sizeof(buf), "Hàng %u - GPIO%u", r + 1, p);
+          Serial.printf("[PHIM LA] %s\n", buf);
+          showMsg("PHÍM LẠ", buf, 3000);
+        }
       }
     }
-    pinMode(ROW_PINS[r], INPUT);
+    pinMode(ROW_PINS[r], INPUT_PULLUP);
   }
   return 0;
 }
-
-static char getKey() {   // tra ve phim moi bam (co chong doi)
-  static char last = 0;
-  static uint32_t at = 0;
+static char getKey() {
+  static char last = 0; static uint32_t at = 0;
   char k = scanKey();
-  if (k != last && millis() - at > 40) {
-    last = k; at = millis();
-    if (k) { beep(30); lastKeyAt = millis(); return k; }
-  }
+  if (k != last && millis() - at > 40) { last = k; at = millis(); if (k) return k; }
   return 0;
 }
 
-static char waitKey(uint32_t timeoutMs = 15000) {
-  uint32_t t0 = millis();
-  while (millis() - t0 < timeoutMs) { char k = getKey(); if (k) return k; delay(5); }
-  return 0;
+// ---------- The / van tay ----------
+static bool cardKnown(const String &uid) {
+  return String(DEFAULT_CARDS).length() && (String(",") + DEFAULT_CARDS + ",").indexOf("," + uid + ",") >= 0;
 }
-
-// ---------- RFID ----------
-static bool readCard(String &uid) {
-  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return false;
-  uid = uidString();
-  Serial.printf("[RFID] %s (0x%02X)\n", uid.c_str(), rfid.uid.sak);
-  rfid.PICC_HaltA();
-  rfid.PCD_StopCrypto1();
-  return true;
-}
-
-static void enrollCard() {
-  show("Quet the moi");
-  uint32_t t0 = millis();
+static void checkCard() {
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
   String uid;
-  while (millis() - t0 < 15000) {
-    if (readCard(uid)) {
-      if (cardKnown(uid)) { show("The da co", uid.c_str()); beepFail(); return; }
-      cards += (cards.length() ? "," : "") + uid;
-      saveCards();
-      show("Da luu the", uid.c_str());
-      beepOk();
-      return;
-    }
-    delay(20);
-  }
-  show("Het gio");
+  for (byte i = 0; i < rfid.uid.size; i++) uid += String(rfid.uid.uidByte[i], HEX);
+  uid.toUpperCase();
+  rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
+  if (cardKnown(uid)) unlockDoor("thẻ từ");
+  else { Serial.println("[RFID] the la"); showMsg("THẺ LẠ", "Không mở được"); beep(500); }
 }
-
-// ---------- Van tay ----------
-static bool fpCapture(uint8_t slot, uint32_t timeoutMs) {
+static void checkFinger() {
+  if (!fpOk) return;
+  static uint32_t last = 0;
+  if (millis() - last < 30) return;
+  last = millis();
+  if (finger.getImage() != FINGERPRINT_OK) return;
+  if (finger.image2Tz() != FINGERPRINT_OK) return;
+  if (finger.fingerSearch() == FINGERPRINT_OK) unlockDoor("vân tay");
+  else { showMsg("SAI VÂN TAY"); beep(500); }
   uint32_t t0 = millis();
-  while (millis() - t0 < timeoutMs) {
-    if (finger.getImage() == FINGERPRINT_OK) return finger.image2Tz(slot) == FINGERPRINT_OK;
-    delay(50);
+  while (finger.getImage() != FINGERPRINT_NOFINGER && millis() - t0 < 3000) delay(50);
+}
+static bool beginFinger(int rx, int tx, uint32_t baud = 57600) {
+  // KHONG goi finger.begin(): ham do mo lai UART1 voi chan mac dinh cua S3 (RX15/TX16)
+  // -> chiem chan servo GPIO16 va cat ket noi van tay. Chi mo cong voi dung chan.
+  fpSerial.begin(baud, SERIAL_8N1, rx, tx);
+  delay(100);
+  return finger.verifyPassword();
+}
+// Cam bien van tay can thoi gian khoi dong: mo cong 1 lan, thu lai nhieu lan (57600 baud)
+static bool startFinger() {
+  for (uint8_t attempt = 1; attempt <= 6; attempt++) {
+    bool ok = beginFinger(attempt % 2 ? FP_A : FP_B, attempt % 2 ? FP_B : FP_A);
+    Serial.printf("[VAN TAY] lan %u (RX=%d): %s\n", attempt, attempt % 2 ? FP_A : FP_B, ok ? "OK" : "khong tra loi");
+    if (ok) return true;
+    delay(300);
   }
   return false;
 }
 
-static void enrollFinger() {
-  if (!fpOk) { show("[VAN TAY] KHONG THAY"); beepFail(); return; }
-  finger.getTemplateCount();
-  uint16_t id = finger.templateCount + 1;
-  show("Dat ngon tay lan 1");
-  if (!fpCapture(1, 15000)) { show("Het gio"); beepFail(); return; }
-  beep();
-  show("Bo tay ra");
-  while (finger.getImage() != FINGERPRINT_NOFINGER) delay(50);
-  show("Dat lai ngon tay lan 2");
-  if (!fpCapture(2, 15000)) { show("Het gio"); beepFail(); return; }
-  if (finger.createModel() != FINGERPRINT_OK) { show("2 lan khong khop"); beepFail(); return; }
-  if (finger.storeModel(id) != FINGERPRINT_OK) { show("Loi luu van tay"); beepFail(); return; }
-  char buf[32];
-  snprintf(buf, sizeof(buf), "Da luu van tay so %u", id);
-  show(buf);
-  beepOk();
-}
-
-static void checkFinger() {
-  if (!fpOk) return;
-  static uint32_t last = 0;
-  if (millis() - last < 150) return;
-  last = millis();
-  if (finger.getImage() != FINGERPRINT_OK) return;
-  if (finger.image2Tz() != FINGERPRINT_OK) return;
-  if (finger.fingerSearch() == FINGERPRINT_OK) {
-    char buf[24];
-    snprintf(buf, sizeof(buf), "van tay %u", finger.fingerID);
-    unlockDoor(buf);
-  } else {
-    wrongAttempt("van tay");
-  }
-  while (finger.getImage() != FINGERPRINT_NOFINGER) delay(50);
-}
-
-static bool beginFinger(int rx, int tx) {
-  fpSerial.end();
-  fpSerial.begin(FP_BAUD, SERIAL_8N1, rx, tx);
-  delay(100);
-  finger.begin(FP_BAUD);
-  return finger.verifyPassword();
-}
-
-// ---------- Menu ----------
-static void changePin() {
-  show("PIN moi (4-8 so), # luu");
-  String p;
-  while (true) {
-    char k = waitKey();
-    if (!k) { show("Het gio"); return; }
-    if (k == '#') break;
-    if (k == '*') { p = ""; continue; }
-    if (p.length() < 8) p += k;
-  }
-  if (p.length() < 4 || p.length() > 8) { show("PIN phai 4-8 so"); beepFail(); return; }
-  pin = p;
-  prefs.putString("pin", pin);
-  show("Da doi PIN");
-  beepOk();
-}
-
-static void menu() {
-  show("1The 2VanTay 3PIN 4,5Xoa #");
-  char k = waitKey();
-  switch (k) {
-    case '1': enrollCard(); break;
-    case '2': enrollFinger(); break;
-    case '3': changePin(); break;
-    case '4': cards = ""; saveCards(); show("Da xoa het the/van tay", "(the)"); beepOk(); break;
-    case '5':
-      if (fpOk) finger.emptyDatabase();
-      show("Da xoa het the/van tay", "(van tay)"); beepOk();
-      break;
-    default: break;
-  }
-  delay(1000);
-  show(locked ? "# mo cua  * menu" : "Cua dang mo");
-}
-
-static void onKey(char k) {
-  if (millis() < lockoutUntil) { show("Sai qua nhieu, cho..."); return; }
-  if (k == '#') {
-    if (input.length() && input == pin) unlockDoor("PIN");
-    else if (input.length()) wrongAttempt("PIN");
-    input = "";
-  } else if (k == '*') {
-    if (input.length() && input == pin) { input = ""; wrong = 0; menu(); }
-    else if (input.length()) { input = ""; wrongAttempt("PIN"); }
-    else show("Nhap PIN roi bam * de vao menu");
-  } else if (input.length() < 8) {
-    input += k;
-    String stars;
-    for (size_t i = 0; i < input.length(); i++) stars += '*';
-    show("PIN:", stars.c_str());
-  }
-}
-
-// ---------- Cam bien ----------
-static void checkSensors() {
-  // Nut EXIT
-  static bool exitPrev = HIGH;
-  bool e = digitalRead(PIN_EXIT);
-  if (exitPrev == HIGH && e == LOW) unlockDoor("nut EXIT");
-  exitPrev = e;
-
-  // Cua bi mo trong luc dang khoa = pha cua
-  static bool closedPrev = true;
-  bool closed = doorClosed();
-  if (locked && closedPrev && !closed) startAlarm("CUA BI MO KHI DANG KHOA!", "PHA CUA!");
-  closedPrev = closed;
-
-  // Rung manh khi dang khoa
-  static uint32_t winStart = 0;
-  static uint8_t pulses = 0;
-  static bool vibPrev = false;
-  bool v = digitalRead(PIN_VIBRATION) == VIBRATION_LEVEL;
-  if (v && !vibPrev) {
-    if (millis() - winStart > VIB_WINDOW_MS) { winStart = millis(); pulses = 0; }
-    if (++pulses >= VIB_PULSES && locked) { pulses = 0; startAlarm("CO RUNG!", "Phat hien rung manh"); }
-  }
-  vibPrev = v;
-
-  // Coi bao dong keu ngat quang
-  if (millis() < alarmUntil) buzzer((millis() / 250) % 2 == 0);
-  else if (alarmUntil) { alarmUntil = 0; buzzer(false); }
-}
-
 void setup() {
-  pinMode(PIN_BUZZER, OUTPUT);
-  digitalWrite(PIN_BUZZER, HIGH);   // giong ban goc: khoi dong de im
-  Serial.begin(115200);
-  delay(200);
-  pinMode(PIN_EXIT, INPUT_PULLUP);
+  pinMode(PIN_BUZZER, OUTPUT); buzzer(false);
   pinMode(PIN_DOOR, INPUT_PULLUP);
-  pinMode(PIN_VIBRATION, INPUT);
-  for (uint8_t r = 0; r < 4; r++) pinMode(ROW_PINS[r], INPUT);
-  for (uint8_t c = 0; c < 3; c++) pinMode(COL_PINS[c], INPUT_PULLUP);
+  pinMode(PIN_EXIT, INPUT_PULLUP);
+  pinMode(PIN_VIB, INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_VIB), onVib, CHANGE);
+  for (auto p : ROW_PINS) pinMode(p, INPUT_PULLUP);
+  for (auto p : COL_PINS) pinMode(p, INPUT_PULLUP);
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("\n=== KHOA CUA DON GIAN ===");
 
-  ledcSetup(SERVO_CHANNEL, SERVO_FREQ, SERVO_BITS);
-  ledcAttachPin(PIN_SERVO, SERVO_CHANNEL);
-
-  Serial.println("\n=== KHOA CUA THONG MINH ===");
-  prefs.begin("lock", false);
-  cards = prefs.getString("cards", DEFAULT_CARDS);
-  pin = prefs.getString("pin", DEFAULT_PIN);
-  Serial.printf("[CUA] PIN %d so | the da dang ky: %s\n", pin.length(), cards.c_str());
+  oledOk = findOled();
+  if (!oledOk) Serial.println("[OLED] KHONG THAY MAN HINH");
+  for (uint8_t p : KP_EXTRA) pinMode(p, INPUT_PULLUP);   // sau khi do man (gpio_reset_pin)
+  show("Khởi động", "...");
 
   SPI.begin(RFID_SCK, RFID_MISO, RFID_MOSI, RFID_SS);
   rfid.PCD_Init();
+  rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);   // nhan the nhanh / xa hon
+  show("Khởi động", "Vân tay...");
+  fpOk = startFinger();
+  if (fpOk) { finger.getTemplateCount(); Serial.printf("[VAN TAY] OK, %d van tay\n", finger.templateCount); }
+  else Serial.println("[VAN TAY] KHONG THAY");
 
-  fpOk = beginFinger(FP_PIN_A, FP_PIN_B) || beginFinger(FP_PIN_B, FP_PIN_A);
-  if (fpOk) {
-    finger.getTemplateCount();
-    Serial.printf("[VAN TAY] OK, da luu %d van tay\n", finger.templateCount);
-  } else {
-    Serial.println("[VAN TAY] KHONG THAY");
-  }
-
-  lockDoor();
-  beep(60, 1);
+  // servo bat sau cung, tranh sut ap khi cac module dang khoi dong
+  ledcSetup(SERVO_CH, 50, 14);
+  ledcAttachPin(PIN_SERVO, SERVO_CH);
+  servoUs(LOCK_US);   // giu vi tri chot (khong nhay)
+  Serial.printf("Cua dang: %s\n", digitalRead(PIN_DOOR) == LOW ? "DONG" : "MO");
+  lockDoor("khởi động");
 }
 
 void loop() {
-  checkSensors();
-
+  // --- Ban phim ---
   char k = getKey();
-  if (k) onKey(k);
-  if (input.length() && millis() - lastKeyAt > INPUT_TIMEOUT_MS) { input = ""; show("# mo cua  * menu"); }
+  if (k) Serial.printf("[PHIM] %c\n", k);
+  bool keyBeep = k && !(k == '#' && input == PIN_CODE);   // dung ma thi servo chay ngay, khong bip truoc
+  if (k == '#') {
+    if (input == PIN_CODE) unlockDoor("mã số");
+    else if (input.length()) { showMsg("SAI MÃ", "Nhập lại"); beep(500); }
+    input = "";
+  } else if (k == '*') { input = ""; showIdle(); }
+  else if (k && input.length() < 8) { input += k; msgUntil = 0; show(input.c_str(), "# xác nhận * xóa"); }
 
-  if (millis() >= lockoutUntil) {
-    String uid;
-    if (readCard(uid)) {
-      if (cardKnown(uid)) unlockDoor("the");
-      else wrongAttempt("the");
+  if (keyBeep) beep(25);
+
+  // --- Nut EXIT ---
+  static bool exitPrev = HIGH;
+  bool e = digitalRead(PIN_EXIT);
+  if (exitPrev == HIGH && e == LOW) unlockDoor("nút trong nhà");
+  exitPrev = e;
+
+  // --- The tu / van tay ---
+  checkCard();
+  checkFinger();
+
+  // --- MC-38 ---
+  static bool closedPrev = digitalRead(PIN_DOOR) == LOW;
+  bool closed = digitalRead(PIN_DOOR) == LOW;
+  if (closedPrev && !closed) {
+    Serial.println("[MC-38] CUA MO");
+    if (locked) { showMsg("CẢNH BÁO!", "Cửa bị mở!", 10000); alarmUntil = millis() + 10000; }
+    else { doorWasOpened = true; showMsg("Cửa đang mở"); }
+  } else if (!closedPrev && closed) {
+    closedAt = millis();
+    Serial.println("[MC-38] CUA DONG");
+    if (!locked) { showMsg("CỬA ĐÓNG", "Đang chốt cửa..."); beep(150, 2); }
+  }
+  closedPrev = closed;
+
+  // --- Cam bien rung: dem xung bang ngat (xung SW-420 rat ngan, doc trong loop se bi lo) ---
+  static uint32_t vibWin = 0;
+  if (millis() - vibWin >= VIB_WINDOW_MS) {
+    uint32_t n = vibEdges; vibEdges = 0; vibWin = millis();
+    if (n) Serial.printf("[RUNG] %lu xung/1s\n", (unsigned long)n);
+    if (n >= VIB_PULSES && locked && millis() >= alarmUntil) {
+      Serial.println("[RUNG] Rung manh khi dang chot!");
+      showMsg("CÓ RUNG!", "Rung mạnh!", 10000);
+      alarmUntil = millis() + 10000;
     }
-    checkFinger();
   }
 
-  // Tu khoa lai sau UNLOCK_MS, khi cua da dong
-  if (!locked && millis() - unlockedAt > UNLOCK_MS && doorClosed()) lockDoor();
+  // --- Tu chot ---
+  if (!locked && closed) {
+    if (doorWasOpened && millis() - closedAt > CLOSE_LOCK_MS) lockDoor("cửa đã đóng");
+    else if (!doorWasOpened && millis() - unlockedAt > NO_OPEN_LOCK_MS) lockDoor("hết 10 giây");
+  }
+
+  // --- Coi bao dong ---
+  if (millis() < alarmUntil) buzzer((millis() / 250) % 2 == 0);
+  else if (alarmUntil) { alarmUntil = 0; buzzer(false); }
+
+  // --- Ve man hinh cho ---
+  if (msgUntil && millis() > msgUntil && input.length() == 0) { msgUntil = 0; showIdle(); }
   delay(5);
 }
