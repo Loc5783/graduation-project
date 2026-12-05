@@ -222,9 +222,10 @@ void setup() {
   audioBuf = (uint8_t *)ps_malloc(MAX_AUDIO_BYTES);
   if (!audioBuf) Serial.println("[LOI] Khong cap phat duoc PSRAM");
 
-  initMic();
+  if (USE_BOARD_MIC) initMic();
   initSpeaker(SPK_RATE);
-  checkMic();
+  if (USE_BOARD_MIC) checkMic();
+  else Serial.println("[MIC] Tat mic tren board - dung mic laptop");
 
   Serial.print("Ket noi Wi-Fi");
   for (int i = 0; WiFi.status() != WL_CONNECTED && i < 3; i++) {
@@ -255,6 +256,14 @@ void loop() {
   bool b = digitalRead(PIN_BUTTON);
   if (btnPrev == HIGH && b == LOW) { Serial.println("[NUT] Thu loa"); tone("ok"); }
   btnPrev = b;
+
+  // Test qua Serial: go lenh giong MQTT (vd TONE:ok) hoac "mic" de do lai mic
+  if (Serial.available()) {
+    String line = Serial.readStringUntil('\n');
+    line.trim();
+    if (line == "mic" && USE_BOARD_MIC) checkMic();
+    else if (line.length()) onCommand(line);
+  }
 
   if (WiFi.status() != WL_CONNECTED) {
     static uint32_t t;

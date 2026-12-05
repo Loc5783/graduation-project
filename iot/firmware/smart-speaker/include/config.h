@@ -27,3 +27,4 @@
 #define MAX_AUDIO_BYTES (2 * 1024 * 1024)   // toi da 2MB (~65 giay o 16kHz) trong PSRAM
 #define VOLUME          0.8f    // UOC LUONG: 0.0 - 1.0
 #define TELEMETRY_MS    5000
+#define USE_BOARD_MIC   0       // 0 = dung mic laptop (khong can noi INMP441); 1 = dung mic tren board
