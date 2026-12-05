@@ -1,31 +1,34 @@
-# Window Sensor
+# Cửa sổ thông minh – firmware
 
-**Owner:** Minh
+Viết lại từ firmware đang chạy trên board thật. Chân và cấu hình servo giữ đúng bản gốc.
 
-## Purpose
-Firmware for the Window Sensor device.
+Cấu hình chân: xem [PINOUT.md](PINOUT.md).
 
-## Hardware
-- TBD
+## Mạng
 
-## Pin mapping
-- TBD
+- Wi-Fi: hotspot laptop (SSID/mật khẩu đặt trong `include/secrets.h`, không đưa lên git)
+- MQTT: `mqtt://192.168.137.1:1883`, không đăng nhập. Status gửi retain, có LWT `online:false`
 
-## Current status
-- Offline/local device code: ready to be added
-- Wi-Fi: not integrated yet
-- MQTT: not integrated yet
+## MQTT
 
-## Planned MQTT topics
-- Command: `home/window-sensor/command`
-- Status: `home/window-sensor/status`
-- Telemetry: `home/window-sensor/telemetry`
+| Topic | Nội dung |
+|---|---|
+| `home/window-sensor/command` | `open` \| `close` |
+| `home/window-sensor/status` | `{"deviceId":"window-sensor","online":true\|false}` (retain) |
+| `home/window-sensor/telemetry` | `{"deviceId":"window-sensor","doorOpen","windowOpen","motion":false,"alarm","servo","closeFailed","alertText","wifiRssi","uptimeMs"}` |
+| `home/window-sensor/alert` | `{"deviceId":"window-sensor","kind":"alert","code","text","uptimeMs"}` |
 
-## Testing
-- Local hardware test: TBD
-- Wi-Fi test: Pending
-- MQTT test: Pending
-- End-to-end integration: Pending
+Mã cảnh báo: `WINDOW_NOT_CLOSED`, `WINDOW_CLOSED`, `WINDOW_CLOSE_FAILED` (ra lệnh đóng 5 giây mà chưa đóng).
 
-## Notes
-Do not commit Wi-Fi passwords, MQTT credentials, API keys, or other secrets.
+## Trước khi nạp
+
+Chép `include/secrets.example.h` thành `include/secrets.h` (gitignored) rồi điền giá trị thật.
+
+## Nạp code
+
+```
+pio run -t upload      # nạp
+pio device monitor     # xem log (115200)
+```
+
+Các giá trị không đọc được từ firmware gốc được đặt hợp lý và ghi chú `UOC LUONG` trong `include/config.h`.

@@ -38,34 +38,31 @@ npm --prefix backend run dev
 node backend/src/server.js
 ```
 
-### Bước 2: Khởi động Ứng dụng Mobile
-Mở một cửa sổ dòng lệnh (Terminal) mới và chạy:
-```bash
+### Bước 2: Cài và chạy app trên điện thoại Android thật
+
+App dùng thư viện native (thông báo, âm thanh báo động) nên chạy bằng **bản build phát triển** (`npx expo run:android`), không dùng Expo Go.
+
+Cần: Node.js 24, Android Studio (Android SDK + `adb`), JDK 17, điện thoại bật **Gỡ lỗi USB**.
+
+```powershell
 cd mobile
-npm start
+npm ci
+# Cắm điện thoại qua USB, bấm "Cho phép gỡ lỗi USB" trên điện thoại
+adb reverse tcp:8081 tcp:8081    # Metro (mã JS)
+adb reverse tcp:5000 tcp:5000    # backend
+npx expo run:android             # lần đầu: build + cài app (vài phút)
 ```
-Hoặc:
-```bash
-npx expo start
-```
 
-### Bước 3: Mở Ứng dụng trên Thiết bị
+Những lần sau app đã cài: chạy `adb reverse` như trên rồi `npx expo start`, mở app trên điện thoại.
 
-#### Cách A: Chạy trên Điện thoại thật (Android hoặc iOS) - Khuyến nghị
-1. Tải ứng dụng **Expo Go** từ Google Play Store (Android) hoặc App Store (iOS).
-2. Kết nối điện thoại vào **cùng mạng Wi-Fi** với máy tính của bạn.
-3. Mở camera điện thoại (hoặc app Expo Go) quét mã QR hiển thị trên màn hình terminal.
-4. Trên màn hình Đăng nhập của ứng dụng:
-   - Bấm vào mục **"Địa chỉ máy chủ"**.
-   - Nhập IP mạng LAN máy tính của bạn (VD: `http://192.168.1.15:5000`).
-   - Bấm nút **"Kiểm tra kết nối máy chủ"** để xác nhận thành công trước khi đăng nhập.
+- `google-services.json` (Firebase, cho push) không có trong git. Thiếu file vẫn build được nhưng không nhận push khi app đóng; chép file từ máy gốc vào `mobile/` để bật.
+- Nếu cài báo `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: gỡ app cũ (`adb uninstall com.anonymous.smarthomeprivacy`) rồi chạy lại.
 
-#### Cách B: Chạy trên Máy ảo Android Emulator
-- Nhấn phím `a` trên cửa sổ terminal đang chạy Expo.
-- Địa chỉ backend mặc định cho Android Emulator là: `http://10.0.2.2:5000`.
+### Bước 3: App tự tìm máy chủ
 
-#### Cách C: Chạy thử trên Trình duyệt Web (Mobile View)
-- Nhấn phím `w` trên cửa sổ terminal. Ứng dụng sẽ mở trên trình duyệt tại `http://localhost:8081`.
+Khi mở, app tự thử theo thứ tự: qua cáp USB (`127.0.0.1:5000` nhờ `adb reverse`), địa chỉ đã lưu, rồi quét mạng Wi-Fi của điện thoại (ví dụ điện thoại vào hotspot laptop thì tìm thấy `http://192.168.137.1:5000`). Không tìm thấy thì vào **Cài đặt → Cấu hình kết nối Backend**, nhập `http://<IP-laptop>:5000`, bấm **Kiểm tra kết nối** rồi lưu.
+
+Tài khoản đăng nhập là tài khoản trên web. Nếu tài khoản bật xác thực hai bước, app hỏi mã 6 số gửi qua email.
 
 ---
 

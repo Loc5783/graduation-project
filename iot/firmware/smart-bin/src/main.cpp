@@ -1,4 +1,4 @@
-// Smart bin level monitor: ESP32 + HC-SR04 + SG90 + 3 LEDs + ST7735 TFT
+// Smart bin level monitor: ESP32 + HC-SR04 + 3 LEDs + ST7735 TFT (khong con servo/nap)
 // See README.md for complete wiring. Never connect HC-SR04 ECHO directly to ESP32.
 
 #include <Arduino.h>
@@ -18,17 +18,6 @@
 #define MQTT_PASSWORD ""
 #endif
 
-// SG90
-constexpr uint8_t SERVO_PIN = 25;
-constexpr uint8_t SERVO_CHANNEL = 0;
-constexpr uint32_t SERVO_FREQUENCY = 50;
-constexpr uint8_t SERVO_RESOLUTION = 16;
-constexpr uint16_t SERVO_PERIOD_US = 20000;
-constexpr uint16_t SERVO_MIN_US = 500;
-constexpr uint16_t SERVO_MAX_US = 2400;
-constexpr uint8_t CLOSED_ANGLE = 10;
-constexpr uint8_t OPEN_ANGLE = 90;
-
 // HC-SR04
 constexpr uint8_t TRIG_PIN = 26;
 constexpr uint8_t ECHO_PIN = 34;
@@ -37,9 +26,9 @@ constexpr uint32_t ECHO_TIMEOUT_US = 30000;
 // Calibrate these two values after mounting the sensor inside the bin.
 // EMPTY_DISTANCE_CM: distance from sensor to the bottom when the bin is empty.
 // FULL_DISTANCE_CM: distance from sensor to the chosen maximum trash level.
-constexpr float EMPTY_DISTANCE_CM = 30.0F;
+constexpr float EMPTY_DISTANCE_CM = 17.5F;   // thung rong do duoc ~16.5 cm (+1 cm du phong)
 constexpr float FULL_DISTANCE_CM = 5.0F;
-constexpr float LOW_LIMIT_PERCENT = 40.0F;
+constexpr float LOW_LIMIT_PERCENT = 50.0F;   // duoi 50%: den xanh
 constexpr float FULL_LIMIT_PERCENT = 80.0F;
 constexpr float FULL_RESET_PERCENT = 75.0F;
 
@@ -66,10 +55,7 @@ PubSubClient mqtt(mqttNetwork);
 uint32_t lastMqttAttemptAt = 0;
 uint32_t lastMqttStateAt = 0;
 bool mqttStateDirty = true;
-void setServoAngle(uint8_t angle);
-
-enum class LidMode : uint8_t { Auto, Open, Closed };
-LidMode lidMode = LidMode::Auto;
+bool fullAlertSent = false;   // trang thai "day" da bao len MQTT alert
 
 const char WEB_PAGE[] PROGMEM = R"HTML(
 <!doctype html><html lang="vi"><head><meta charset="utf-8">
@@ -79,56 +65,24 @@ const char WEB_PAGE[] PROGMEM = R"HTML(
 main{max-width:520px;margin:auto;background:#102237;border:1px solid #267699;border-radius:18px;padding:24px}
 h1{color:#69dbff;font-size:25px}#level{font-size:50px;font-weight:700;color:#76efa0}
 .bar{height:18px;background:#263b50;border-radius:12px;overflow:hidden}#fill{height:100%;width:0;background:#70eaa0}
-button{border:0;border-radius:10px;padding:14px 18px;margin:7px 5px 0 0;font-weight:700;cursor:pointer}
-.open{background:#62edab}.close{background:#ff8890}.auto{background:#70ceff}
 #message{color:#b2c8d8;min-height:24px}</style></head><body><main>
 <h1>THÙNG RÁC THÔNG MINH</h1><div id="level">--%</div><div class="bar"><div id="fill"></div></div>
-<p id="sensor">Đang đọc cảm biến...</p><p id="lid">Nắp: --</p>
-<button class="open" onclick="control('open')">MỞ NẮP</button>
-<button class="close" onclick="control('close')">ĐÓNG NẮP</button>
-<button class="auto" onclick="control('auto')">TỰ ĐỘNG</button>
+<p id="sensor">Đang đọc cảm biến...</p><p id="state">Mức: --</p>
 <p id="message"></p></main><script>
 async function refresh(){try{const r=await fetch('/api/status');const s=await r.json();
 document.getElementById('level').textContent=s.sensor_ok?Math.round(s.fill_percent)+'%':'--%';
 document.getElementById('fill').style.width=s.sensor_ok?s.fill_percent+'%':'0%';
 document.getElementById('sensor').textContent=s.sensor_ok?'Khoảng cách: '+s.distance_cm.toFixed(1)+' cm':'Cảm biến không có tín hiệu';
-document.getElementById('lid').textContent='Nắp: '+(s.lid_open?'ĐANG MỞ':'ĐANG ĐÓNG')+' | Chế độ: '+s.mode.toUpperCase();
+document.getElementById('state').textContent='Mức: '+({low:'ÍT RÁC',medium:'VỪA',full:'ĐẦY - CẦN ĐỔ RÁC',error:'LỖI CẢM BIẾN'})[s.level];
 }catch(e){document.getElementById('message').textContent='Mất kết nối với thùng rác';}}
-async function control(action){try{const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action='+encodeURIComponent(action)});
-document.getElementById('message').textContent=r.ok?'Đã gửi lệnh '+action:'Không thực hiện được lệnh';refresh();
-}catch(e){document.getElementById('message').textContent='Không gửi được lệnh';}}
 refresh();setInterval(refresh,1500);
 </script></body></html>
 )HTML";
 
-const char* modeName() {
-  switch (lidMode) {
-    case LidMode::Open: return "manual-open";
-    case LidMode::Closed: return "manual-closed";
-    default: return "auto";
-  }
-}
-
-bool lidIsOpen() {
-  return lidMode == LidMode::Open ||
-         (lidMode == LidMode::Auto && latestDistanceCm >= 0 && fullAlertActive);
-}
-
-void applyLid() {
-  setServoAngle(lidIsOpen() ? OPEN_ANGLE : CLOSED_ANGLE);
-}
-
-void onMqttCommand(char* topic, byte* payload, unsigned int length) {
-  if (strcmp(topic, "home/smart-bin/command") != 0 || length == 0 || length > 8) return;
-  char action[9] = {0};
-  memcpy(action, payload, length);
-  if (strcmp(action, "open") == 0) lidMode = LidMode::Open;
-  else if (strcmp(action, "close") == 0) lidMode = LidMode::Closed;
-  else if (strcmp(action, "auto") == 0) lidMode = LidMode::Auto;
-  else return;
-  applyLid();
-  mqttStateDirty = true;
-  Serial.printf("MQTT bin command: %s\n", action);
+const char* levelName() {
+  if (latestDistanceCm < 0) return "error";
+  if (fullAlertActive) return "full";
+  return latestFillPercent < LOW_LIMIT_PERCENT ? "low" : "medium";
 }
 
 void serviceMqtt(uint32_t now) {
@@ -143,17 +97,28 @@ void serviceMqtt(uint32_t now) {
                        "home/smart-bin/status", 1, true, "{\"online\":false}")
         : mqtt.connect(id.c_str(), "home/smart-bin/status", 1, true, "{\"online\":false}");
     if (!ok) return;
-    mqtt.subscribe("home/smart-bin/command", 1);
     mqtt.publish("home/smart-bin/status", "{\"online\":true}", true);
     mqttStateDirty = true;
   }
   mqtt.loop();
+  // Canh bao: bao 1 lan khi thung vua day, 1 lan khi da do rac
+  if (latestDistanceCm >= 0 && fullAlertActive != fullAlertSent) {
+    char alert[128];
+    snprintf(alert, sizeof(alert),
+             "{\"deviceId\":\"smart-bin\",\"kind\":\"alert\",\"code\":\"%s\",\"fillPercent\":%.1f}",
+             fullAlertActive ? "BIN_FULL" : "BIN_EMPTIED", latestFillPercent);
+    if (mqtt.publish("home/smart-bin/alert", alert)) {
+      fullAlertSent = fullAlertActive;
+      mqttStateDirty = true;
+      Serial.printf("MQTT alert: %s\n", fullAlertActive ? "BIN_FULL" : "BIN_EMPTIED");
+    }
+  }
   if (mqttStateDirty || now - lastMqttStateAt >= 5000) {
     char state[192];
     snprintf(state, sizeof(state),
-             "{\"sensorOk\":%s,\"distanceCm\":%.1f,\"fillPercent\":%.1f,\"lidOpen\":%s,\"mode\":\"%s\",\"uptimeMs\":%lu}",
+             "{\"sensorOk\":%s,\"distanceCm\":%.1f,\"fillPercent\":%.1f,\"level\":\"%s\",\"full\":%s,\"uptimeMs\":%lu}",
              latestDistanceCm >= 0 ? "true" : "false", latestDistanceCm, latestFillPercent,
-             lidIsOpen() ? "true" : "false", modeName(), (unsigned long)now);
+             levelName(), fullAlertActive ? "true" : "false", (unsigned long)now);
     if (mqtt.publish("home/smart-bin/telemetry", state)) {
       lastMqttStateAt = now;
       mqttStateDirty = false;
@@ -176,35 +141,10 @@ void setupWeb() {
     String json = "{\"sensor_ok\":" + String(sensorOk ? "true" : "false") +
                   ",\"distance_cm\":" + String(latestDistanceCm, 1) +
                   ",\"fill_percent\":" + String(latestFillPercent, 1) +
-                  ",\"lid_open\":" + String(lidIsOpen() ? "true" : "false") +
-                  ",\"mode\":\"" + modeName() + "\"}";
+                  ",\"level\":\"" + levelName() + "\"}";
     server.send(200, "application/json", json);
   });
-  server.on("/api/control", HTTP_POST, []() {
-    const String action = server.arg("action");
-    if (action == "open") lidMode = LidMode::Open;
-    else if (action == "close") lidMode = LidMode::Closed;
-    else if (action == "auto") lidMode = LidMode::Auto;
-    else {
-      server.send(400, "application/json", "{\"error\":\"unknown action\"}");
-      return;
-    }
-    applyLid();
-    Serial.printf("Web control: %s\n", action.c_str());
-    server.send(200, "application/json", "{\"ok\":true}");
-  });
   server.begin();
-}
-
-uint32_t microsecondsToDuty(uint16_t pulseUs) {
-  const uint32_t maxDuty = (1UL << SERVO_RESOLUTION) - 1UL;
-  return (static_cast<uint64_t>(pulseUs) * maxDuty) / SERVO_PERIOD_US;
-}
-
-void setServoAngle(uint8_t angle) {
-  const uint16_t pulseUs = SERVO_MIN_US +
-      (static_cast<uint32_t>(angle) * (SERVO_MAX_US - SERVO_MIN_US)) / 180;
-  ledcWrite(SERVO_CHANNEL, microsecondsToDuty(pulseUs));
 }
 
 float readDistanceCm() {
@@ -258,10 +198,6 @@ void updateOutputs(float fillPercent) {
   digitalWrite(LED_LOW_PIN, lowLevel ? HIGH : LOW);
   digitalWrite(LED_MEDIUM_PIN, mediumLevel ? HIGH : LOW);
   digitalWrite(LED_FULL_PIN, fullAlertActive ? HIGH : LOW);
-
-  // Full: servo rotates to 90 degrees and stays there.
-  // Not full: servo returns to 10 degrees.
-  applyLid();
 }
 
 void drawScreen(float distanceCm, float fillPercent) {
@@ -392,10 +328,6 @@ void setup() {
   digitalWrite(LED_MEDIUM_PIN, LOW);
   digitalWrite(LED_FULL_PIN, LOW);
 
-  ledcSetup(SERVO_CHANNEL, SERVO_FREQUENCY, SERVO_RESOLUTION);
-  ledcAttachPin(SERVO_PIN, SERVO_CHANNEL);
-  setServoAngle(CLOSED_ANGLE);
-
   SPI.begin(TFT_SCLK, -1, TFT_MOSI, TFT_CS);
   tft.initR(INITR_144GREENTAB);
   tft.setRotation(2);
@@ -403,7 +335,6 @@ void setup() {
 
   setupWeb();
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setCallback(onMqttCommand);
 
   Serial.println("Smart bin level monitor started");
 }
@@ -423,7 +354,6 @@ void loop() {
     digitalWrite(LED_LOW_PIN, LOW);
     digitalWrite(LED_MEDIUM_PIN, LOW);
     digitalWrite(LED_FULL_PIN, LOW);
-    applyLid();
   }
 
   if (now - lastScreenUpdateAt >= 500) {

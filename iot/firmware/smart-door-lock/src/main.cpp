@@ -1,830 +1,386 @@
+// KHOA CUA DON GIAN - ESP32-S3, co Wi-Fi/MQTT (mat Wi-Fi van chay offline)
+// - Bam so: man OLED hien ma dang nhap. '*' xoa, '#' xac nhan.
+// - Dung ma (hoac van tay / the da luu / nut EXIT): man hien "MO CUA", servo quay tu 0 do den het hanh trinh.
+// - MC-38: cua mo roi dong lai -> man hien "Can chot cua" -> 2 s sau servo tu chot.
+//   Mo chot ma khong ai mo cua trong 10 s -> tu chot lai.
+// - Cua bi mo khi dang chot -> coi bao dong.
+// - Wi-Fi/MQTT (them sau): gui trang thai len web/app, nhan lenh lock/unlock.
+//   Mat Wi-Fi thi khoa van chay binh thuong nhu ban offline.
 #include <Arduino.h>
 #include <WiFi.h>
+// Ten/mat khau Wi-Fi + the RFID dat trong include/secrets.h (gitignored, chep tu secrets.example.h).
+// mqtt_wifi.h nam trong include/ (thu muc mac dinh) nen khong can them -I: lenh bien dich khong qua dai tren Windows.
+#include "mqtt_wifi.h"
+#define T_STATUS    "home/smart-door-lock/status"
+#define T_TELEMETRY "home/smart-door-lock/telemetry"
+#define T_ALERT     "home/smart-door-lock/alert"
+#define T_COMMAND   "home/smart-door-lock/command"
 #include <Wire.h>
 #include <SPI.h>
-#include <Preferences.h>
-#include <LittleFS.h>
-#include <U8g2lib.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SH110X.h>
+#include "U8g2_for_Adafruit_GFX.h"   // font tieng Viet co dau
 #include <MFRC522.h>
 #include <Adafruit_Fingerprint.h>
-#include <mbedtls/sha256.h>
-#include <esp_system.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-#include "Realtime.h"
-#include "DeviceConfig.h"
+#include <driver/gpio.h>
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef DEFAULT_CARDS
+#define DEFAULT_CARDS ""
+#endif
 
-constexpr char FW_VERSION[]="SDL-REALTIME-20261024-A";
-// All times use unsigned subtraction, safe across millis() rollover.
-constexpr uint8_t CDS=1, EXIT=2, BUZZER=3, VIBRATION=4, DOOR=7, SERVO=8;
-constexpr uint8_t ROWS[]={38,39,40,41}, COLS[]={42,47,21};
-constexpr char KEYS[4][3]={{'1','2','3'},{'4','5','6'},{'7','8','9'},{'*','0','#'}};
-constexpr bool ENABLE_SW420=SDL_VIBRATION_ENABLED;
-constexpr uint16_t LOCK_US=570, UNLOCK_US=2425; // Swap ONLY if mechanism is reversed.
-constexpr uint8_t SERVO_PWM_BITS=14; // ESP32-S3 LEDC maximum, unlike original ESP32.
-constexpr uint32_t SERVO_PWM_STEPS=1UL<<SERVO_PWM_BITS;
-static_assert(SERVO_PWM_BITS<=14,"ESP32-S3 LEDC supports at most 14 bits");
-constexpr uint32_t OPEN_TIMEOUT=10000, CLOSE_DELAY=600, HELD_TIMEOUT=30000;
-constexpr uint32_t ADMIN_MS=60000, LOCKOUT_MS=60000;
-constexpr size_t MAX_CARDS=24, LOG_LIMIT=32768;
-// U8g2 argument order: reset, CLOCK/SCL, DATA/SDA (not SDA,SCL).
-U8G2_SSD1306_128X64_NONAME_F_HW_I2C oledSSD(U8G2_R0,U8X8_PIN_NONE,6,5);
-U8G2_SH1106_128X64_NONAME_F_HW_I2C oledSH(U8G2_R0,U8X8_PIN_NONE,6,5);
-// 1.3-inch module: try SH1106, but allow selecting SSD1306 without recompiling.
-bool useSH1106=true;
-U8G2 *oled=&oledSH;
-MFRC522 rfid(9,14);
-HardwareSerial fingerSerial(1);
-Adafruit_Fingerprint finger(&fingerSerial);
-Preferences prefs;
-bool storageOK=false, fsOK=false, pinSet=false, oledOK=false;
-bool rfidDetected=false;
-uint8_t cdsRaw=0, vibrationRaw=0, setupStage=1;
-uint32_t vibrationCount=0, rfidProbeAt=0;
-uint8_t oledAddress=0, oledProbe3C=255, oledProbe3D=255;
-uint8_t oledPostInit=255;
-uint32_t oledProbeAt=0;
-bool oledRetry=true;
-uint8_t salt[16], pinHash[32];
-uint8_t fpAllowed[16]{}; // Only IDs explicitly enrolled by this firmware are trusted.
-struct Cards { uint8_t count; uint8_t len[MAX_CARDS]; uint8_t uid[MAX_CARDS][10]; } cards{};
+// ===== Chan =====
+#define PIN_SERVO   16   // servo chot (day cam)
+#define PIN_DOOR    7    // MC-38, INPUT_PULLUP: cham nhau (cua dong) = LOW
+#define PIN_EXIT    2    // nut EXIT, bam = LOW
+#define PIN_BUZZER  3    // coi kich muc THAP
+#define PIN_VIB     4    // cam bien rung SW-420 (DO), rung = HIGH
+#define RFID_SCK 12
+#define RFID_MISO 13
+#define RFID_MOSI 11
+#define RFID_SS 9
+#define RFID_RST 14
+#define FP_A 18
+#define FP_B 17
+static const uint8_t ROW_PINS[4] = {48, 47, 42, 41};
+static const uint8_t COL_PINS[3] = {40, 39, 38};
+static const char KEYMAP[4][3] = {{'1','2','3'}, {'4','5','6'}, {'7','8','9'}, {'*','0','#'}};
+// Chan co the noi man OLED (tu do tim luc khoi dong)
+static const uint8_t OLED_CAND[] = {5, 6, 1, 8, 10, 15, 21, 45, 46};
 
-struct Debounce {
-  uint8_t pin; bool raw=true, value=true; uint32_t changed=0;
-  explicit Debounce(uint8_t p):pin(p) {}
-  void begin() { pinMode(pin,INPUT_PULLUP); value=raw=digitalRead(pin); changed=millis(); }
-  bool update(uint32_t now) {
-    bool v=digitalRead(pin);
-    if(v!=raw) {raw=v; changed=now;}
-    if(v!=value && now-changed>=35) {value=v; return true;} return false;
+// ===== Cai dat =====
+#define PIN_CODE        "1234"
+#define LOCK_US         500     // 0 do = CHOT
+#define UNLOCK_US       2750    // het hanh trinh = MO
+#define CLOSE_LOCK_MS   500     // cua dong du 0.5 s thi chot (loc cua cham roi bat ra)
+#define NO_OPEN_LOCK_MS 10000
+#define VIB_WINDOW_MS   1000    // dem xung rung trong 1 s
+#define VIB_PULSES      4       // >= 4 lan doi muc/1 s khi dang chot = rung manh -> bao dong
+
+Adafruit_SH1106G oled(128, 64, &Wire, -1);   // OLED 1.3" chip SH1106
+static bool oledOk = false;
+static U8G2_FOR_ADAFRUIT_GFX vn;   // ve chu tieng Viet len man
+static MFRC522 rfid(RFID_SS, RFID_RST);
+static HardwareSerial fpSerial(1);
+static Adafruit_Fingerprint finger(&fpSerial);
+static bool fpOk = false;
+
+static bool locked = true;
+static bool doorWasOpened = false;
+static uint32_t unlockedAt = 0, closedAt = 0, alarmUntil = 0, msgUntil = 0;
+static String input;
+static volatile uint32_t vibEdges = 0;
+static void IRAM_ATTR onVib() { vibEdges++; }
+
+// ---------- Man hinh ----------
+static void show(const char *big, const char *small = "") {
+  Serial.printf("[MAN HINH] %s | %s\n", big, small);
+  if (!oledOk) return;
+  oled.clearDisplay();
+  vn.setFont(u8g2_font_unifont_t_vietnamese1);   // 16 px, ~16 ky tu/dong
+  vn.setForegroundColor(SH110X_WHITE);
+  vn.setCursor(0, 13); vn.print(locked ? "Khóa: Đã chốt" : "Khóa: Đang mở");
+  oled.drawLine(0, 16, 127, 16, SH110X_WHITE);
+  vn.setCursor(0, 37); vn.print(big);
+  vn.setCursor(0, 60); vn.print(small);
+  oled.display();
+}
+static void showIdle() { show(locked ? "Nhập mã" : "Cửa đang mở", locked ? "Số + #   * xóa" : ""); }
+static void showMsg(const char *big, const char *small = "", uint32_t ms = 2000) { show(big, small); msgUntil = millis() + ms; }
+
+static bool probe(uint8_t addr) { Wire.beginTransmission(addr); return Wire.endTransmission() == 0; }
+static void releasePins() { for (uint8_t p : OLED_CAND) gpio_reset_pin((gpio_num_t)p); }
+
+static bool findOled() {
+  for (uint8_t sda : OLED_CAND) for (uint8_t scl : OLED_CAND) {
+    if (sda == scl) continue;
+    releasePins();
+    Wire.begin(sda, scl, 100000);
+    Wire.setTimeOut(5);
+    // chi chap nhan khi 0x3C/0x3D tra loi con dia chi khac thi khong (tranh day bi keo xuong)
+    bool hit = (probe(0x3C) || probe(0x3D)) && !probe(0x11) && !probe(0x50);
+    uint8_t addr = probe(0x3C) ? 0x3C : 0x3D;
+    if (hit) {
+      Serial.printf("[OLED] thay man 0x%02X: SDA=%d SCL=%d\n", addr, sda, scl);
+      Wire.setClock(400000);
+      bool ok = oled.begin(addr, true);
+      vn.begin(oled);
+      Wire.setClock(400000);   // ve man nhanh, khong lam cham vong xu ly
+      return ok;
+    }
+    Wire.end();
   }
-} door{DOOR}, exitButton{EXIT};
-enum class Bolt { UNKNOWN, MOVING_LOCK, LOCKED, MOVING_UNLOCK, UNLOCKED };
-Bolt bolt=Bolt::UNKNOWN;
-bool pulseKnown=false, servoKnown=false;
-bool servoReady=false;
-uint16_t pulse=LOCK_US, target=LOCK_US;
-uint32_t servoTick=0, settleAt=0;
-bool settling=false, accessCycle=false, sawOpen=false, closePending=false;
-bool forced=false, held=false;
-uint32_t grantAt=0, closedAt=0, openedAt=0;
-uint8_t failures=0;
-bool lockedOut=false, admin=false, cardEnroll=false;
-uint32_t lockoutAt=0, adminAt=0;
-String pinInput, serialLine, status="STARTING";
-enum class UI { HOME, ADMIN_PIN, NEW_PIN, CONFIRM_PIN, MENU, WAIT_CARD, WAIT_FINGER, SETUP_FINGER, INFO, FORMAT_CONFIRM };
-UI ui=UI::HOME;
-String newPIN;
-bool firstPINFlow=false;
-uint32_t setupArmedAt=0;
-uint16_t enrollingID=0;
-uint8_t fpStage=0;
-uint32_t statusAt=0, lastDisplay=0, lastRFID=0;
-String lastUID;
-bool rfSeen=false;
-uint32_t buzzerAt=0, buzzerDuration=0;
-bool buzzerOn=false;
+  releasePins();
+  return false;
+}
 
-struct FPEvent { int16_t code; uint32_t at; uint16_t id; }; // positive: match, negative: status
-QueueHandle_t fpEvents=nullptr, fpCommands=nullptr;
-QueueHandle_t fpHealth=nullptr;
-bool fpBusy=false, fpOnline=false;
-bool fpWipeRequired=false;
-// Revoking an ID during an in-flight enrollment must also reject its queued result.
-bool fpEnrollmentRevoked=false;
-bool resetArmed=false;
-uint32_t resetArmedAt=0;
-File logReader;
+// ---------- Coi / servo ----------
+static void buzzer(bool on) { digitalWrite(PIN_BUZZER, on ? LOW : HIGH); }
+static void beep(uint16_t ms, uint8_t n = 1) {
+  for (uint8_t i = 0; i < n; i++) { buzzer(true); delay(ms); buzzer(false); if (i + 1 < n) delay(ms); }
+}
+#define SERVO_CH 4   // kenh LEDC rieng cho servo
+static void servoUs(uint32_t us) { ledcWrite(SERVO_CH, (uint32_t)((uint64_t)us * 16383 / 20000)); }
+// Quay NHANH nhung khong nhay thang (~0.45 s): nhay thang lam servo keo dong lon -> sut ap, board reset
+static int curUs = LOCK_US;
+static void servoMove(int target) {
+  int step = target > curUs ? 40 : -40;
+  while (abs(target - curUs) > 40) { curUs += step; servoUs(curUs); delay(8); }
+  curUs = target; servoUs(curUs);
+}
 
-void note(const String &s) {status=s; statusAt=millis(); Serial.println(s);}
-void publishLogCode(const String &s) {
-  // Explicit mapping is intentional: never publish arbitrary log text, card UIDs,
-  // PIN digits, fingerprints, hashes or serial command arguments.
-  struct Mapping { const char *local; const char *web; };
-  static const Mapping known[]={
-    {"BOOT","BOOT"},{"ACCESS PIN","ACCESS_PIN"},{"ACCESS RFID","ACCESS_RFID"},
-    {"ACCESS FINGERPRINT","ACCESS_FINGERPRINT"},{"ACCESS INSIDE","ACCESS_INSIDE"},
-    {"PIN_FAIL","PIN_FAIL"},{"RFID_UNKNOWN","RFID_REJECTED"},
-    {"CARD ENROLLED","RFID_ENROLLED"},{"NVS WRITE FAILED","RFID_ENROLL_FAILED"},
-    {"FP_NOT_AUTHORIZED","FP_REJECTED"},{"FP_FAIL","FP_REJECTED"},
-    {"FP_ENROLLED","FP_ENROLLED"},{"FP_ENROLL_CANCELLED","FP_ENROLL_FAILED"},
-    {"FP_ENROLL_FAILED","FP_ENROLL_FAILED"},{"PROVISIONED","PIN_CONFIGURED"},
-    {"PIN_CHANGED","PIN_CHANGED"},{"FS_INITIALIZED","LOG_RESET"},
-    {"FORCED_OPEN","FORCED_OPEN"},{"DOOR_OPEN","DOOR_OPEN"},
-    {"DOOR_CLOSED","DOOR_CLOSED"},{"DOOR_HELD","DOOR_HELD"},
-    {"LOCK_COMMANDED","LOCK_COMMANDED"},{"UNLOCK_COMMANDED","UNLOCK_COMMANDED"}
-  };
-  for(const auto &entry:known) if(s==entry.local) {realtimeEvent(entry.web); return;}
+// ---------- Gui len web/app (MQTT) ----------
+static bool forcedOpen = false, vibAlarm = false, teleDirty = true;
+static const char *lastEvent = "boot";
+static void sendTelemetry() {
+  char b[320];
+  snprintf(b, sizeof(b),
+           "{\"deviceId\":\"smart-door-lock\",\"locked\":%s,\"doorOpen\":%s,\"alarm\":%s,\"forcedOpen\":%s,"
+           "\"tamper\":%s,\"lastEvent\":\"%s\",\"fingerprintOnline\":%s,\"fingerprintCount\":%u,\"wifiRssi\":%d,\"uptimeMs\":%lu}",
+           locked ? "true" : "false", digitalRead(PIN_DOOR) == LOW ? "false" : "true",
+           millis() < alarmUntil ? "true" : "false", forcedOpen ? "true" : "false", vibAlarm ? "true" : "false",
+           lastEvent, fpOk ? "true" : "false", fpOk ? (unsigned)finger.templateCount : 0u, net::rssi(), (unsigned long)millis());
+  net::publish(T_TELEMETRY, b);
+  teleDirty = false;
 }
-void logEvent(const String &s) {
-  publishLogCode(s); // Network events work even when LittleFS is unavailable.
-  // Never log PINs, hashes, or admin command lines. Two bounded files, <= ~64 KiB.
-  if(!fsOK) return;
-  File f=LittleFS.open("/access.log","r"); size_t n=f ? f.size() : 0; f.close();
-  if(n>=LOG_LIMIT) {
-    logReader.close();
-    LittleFS.remove("/access.old");
-    if(!LittleFS.rename("/access.log","/access.old")) return;
+static void sendAlert(const char *code) {
+  char b[128];
+  snprintf(b, sizeof(b), "{\"deviceId\":\"smart-door-lock\",\"kind\":\"alert\",\"code\":\"%s\",\"locked\":%s}",
+           code, locked ? "true" : "false");
+  net::publish(T_ALERT, b, false, 1);
+  teleDirty = true;
+}
+
+// by: "mã số" / "vân tay" / ... -> ma su kien khong dau gui len web
+static const char *eventCode(const char *by) {
+  if (!strcmp(by, "mã số")) return "unlock_pin";
+  if (!strcmp(by, "vân tay")) return "unlock_fingerprint";
+  if (!strcmp(by, "thẻ từ")) return "unlock_card";
+  if (!strcmp(by, "nút trong nhà")) return "unlock_exit";
+  if (!strcmp(by, "web/app")) return "unlock_remote";
+  if (!strcmp(by, "cửa đã đóng")) return "lock_door_closed";
+  if (!strcmp(by, "hết 10 giây")) return "lock_timeout";
+  return "lock_boot";
+}
+
+static void unlockDoor(const char *by) {
+  locked = false; doorWasOpened = false; unlockedAt = millis(); alarmUntil = 0; buzzer(false);
+  servoMove(UNLOCK_US);
+  Serial.printf("[KHOA] MO CUA bang %s\n", by);
+  showMsg("MỞ CỬA", by, 3000);
+  beep(80, 2);
+  forcedOpen = vibAlarm = false; lastEvent = eventCode(by); teleDirty = true;
+}
+static void lockDoor(const char *why) {
+  locked = true;
+  servoMove(LOCK_US);
+  Serial.printf("[KHOA] DA CHOT (%s)\n", why);
+  showMsg("ĐÃ CHỐT", why);
+  beep(60);
+  lastEvent = !strcmp(why, "web/app") ? "lock_remote" : eventCode(why); teleDirty = true;
+}
+
+// ---------- Ban phim ----------
+// Chan tu do co the la day cot ban phim cam lech (de do)
+static const uint8_t KP_EXTRA[] = {1, 8, 10, 15, 21, 45, 46, 0};
+static char scanKey() {
+  for (uint8_t r = 0; r < 4; r++) {
+    pinMode(ROW_PINS[r], OUTPUT); digitalWrite(ROW_PINS[r], LOW); delayMicroseconds(30);
+    for (uint8_t c = 0; c < 3; c++)
+      if (digitalRead(COL_PINS[c]) == LOW) { pinMode(ROW_PINS[r], INPUT_PULLUP); return KEYMAP[r][c]; }
+    for (uint8_t p : KP_EXTRA) {
+      if (digitalRead(p) == LOW) {
+        static uint32_t lastReport = 0;
+        if (millis() - lastReport > 500) {
+          lastReport = millis();
+          char buf[32];
+          snprintf(buf, sizeof(buf), "Hàng %u - GPIO%u", r + 1, p);
+          Serial.printf("[PHIM LA] %s\n", buf);
+          showMsg("PHÍM LẠ", buf, 3000);
+        }
+      }
+    }
+    pinMode(ROW_PINS[r], INPUT_PULLUP);
   }
-  f=LittleFS.open("/access.log","a");
-  if(f) {f.printf("%lu %s\n",(unsigned long)millis(),s.c_str()); f.close();}
-}
-void beep(uint32_t ms=90) {buzzerOn=true; buzzerAt=millis(); buzzerDuration=ms; digitalWrite(BUZZER,LOW);}
-void buzzTick(uint32_t now) {
-  if(buzzerOn && now-buzzerAt>=buzzerDuration) {buzzerOn=false; digitalWrite(BUZZER,HIGH);}
-  if((forced || held) && !buzzerOn && now-buzzerAt>=1000) beep(160);
-}
-void pwm(uint16_t us) {
-  if(servoReady) ledcWrite(0,(uint32_t(us)*SERVO_PWM_STEPS+10000UL)/20000UL);
-}
-void moveBolt(bool unlock) {
-  if(!servoReady) {servoKnown=false; note("SERVO PWM ERROR"); return;}
-  if(!unlock && (door.value || digitalRead(DOOR) || !digitalRead(EXIT))) return;
-  target=unlock?UNLOCK_US:LOCK_US;
-  Bolt moving=unlock?Bolt::MOVING_UNLOCK:Bolt::MOVING_LOCK;
-  Bolt done=unlock?Bolt::UNLOCKED:Bolt::LOCKED;
-  if(bolt==moving || bolt==done) return;
-  servoKnown=false; bolt=moving; settling=false;
-  // At boot there is no feedback: apply safe endpoint, never pretend we know position.
-  if(!pulseKnown) {pulse=target; pulseKnown=true; pwm(pulse);}
-  servoTick=millis();
-}
-void servoUpdate(uint32_t now) {
-  if(bolt!=Bolt::MOVING_LOCK && bolt!=Bolt::MOVING_UNLOCK) return;
-  if(now-servoTick<20) return;
-  servoTick=now;
-  int delta=int(target)-int(pulse);
-  if(delta) {pulse+=constrain(delta,-35,35); pwm(pulse); settling=false;}
-  else if(!settling) {settling=true; settleAt=now;}
-  else if(now-settleAt>=700) {
-    bolt=target==LOCK_US?Bolt::LOCKED:Bolt::UNLOCKED;
-    servoKnown=true;
-    logEvent(bolt==Bolt::LOCKED?"LOCK_COMMANDED":"UNLOCK_COMMANDED");
-  }
-}
-void grant(const char *source) {
-  accessCycle=true; sawOpen=door.value; grantAt=millis(); closePending=false;
-  if(door.value) openedAt=grantAt;
-  forced=false; held=false; moveBolt(true); note(String("ACCESS ")+source); beep(); logEvent(status);
-}
-bool validPIN(const String &s) {
-  if(s.length()<6 || s.length()>8) return false;
-  for(size_t i=0;i<s.length();++i) if(s[i]<'0'||s[i]>'9') return false;
-  return true;
-}
-void digest(const String &s,uint8_t out[32]) {
-  mbedtls_sha256_context c; mbedtls_sha256_init(&c);
-  mbedtls_sha256_starts_ret(&c,0); mbedtls_sha256_update_ret(&c,salt,sizeof(salt));
-  mbedtls_sha256_update_ret(&c,(const uint8_t*)s.c_str(),s.length());
-  mbedtls_sha256_finish_ret(&c,out); mbedtls_sha256_free(&c);
-}
-bool checkPIN(const String &s) {
-  if(!storageOK||!pinSet||!validPIN(s)) return false;
-  uint8_t h[32], diff=0; digest(s,h);
-  for(size_t i=0;i<32;++i) diff|=h[i]^pinHash[i]; return diff==0;
-}
-bool savePIN(const String &s) {
-  if(!storageOK||!validPIN(s)) return false;
-  uint8_t h[32]; digest(s,h);
-  if(prefs.putBytes("pin",h,32)!=32) return false;
-  memcpy(pinHash,h,32); pinSet=true; return true;
-}
-void rejectPIN() {
-  beep(220); note("PIN REJECTED"); logEvent("PIN_FAIL");
-  ++failures;
-  if(storageOK) prefs.putUChar("fails",failures);
-  if(failures>=5) {lockedOut=true; lockoutAt=millis(); admin=false; cardEnroll=false; note("PIN LOCKOUT 60s"); realtimeEvent("PIN_LOCKOUT");}
-}
-void resetFailures() {if(failures && storageOK) prefs.putUChar("fails",0); failures=0;}
-void closeUI() {
-  ui=UI::HOME; pinInput=""; newPIN=""; firstPINFlow=false;
-  admin=false; cardEnroll=false;
-}
-void menuUI() {ui=UI::MENU; pinInput=""; newPIN=""; firstPINFlow=false;}
-bool beginFingerEnroll(uint16_t id) {
-  if(!admin || lockedOut || !storageOK || !pinSet) {note("ADMIN REQUIRED"); return false;}
-  if(id<1 || id>127 || !fpCommands || !fpOnline || fpBusy) {note("FP OFFLINE/BUSY/ID"); return false;}
-  // Replacing a trusted template first could grant the new finger if NVS later fails.
-  if(fpAllowed[id/8] & (1U<<(id%8))) {note("REVOKE FINGER FIRST"); return false;}
-  fpBusy=xQueueSend(fpCommands,&id,0)==pdTRUE;
-  if(fpBusy) {enrollingID=id; fpEnrollmentRevoked=false; fpStage=1; adminAt=millis(); note("PLACE FINGER (20s)");}
-  else note("FP BUSY");
-  return fpBusy;
-}
-uint16_t freeFingerID() {
-  for(uint16_t id=1;id<=127;++id) if(!(fpAllowed[id/8] & (1U<<(id%8)))) return id;
   return 0;
 }
-bool saveSetupStage(uint8_t stage) {
-  if(!storageOK || prefs.putUChar("setup",stage)!=1) {note("SETUP SAVE FAILED"); return false;}
-  setupStage=stage; return true;
+static char getKey() {
+  static char last = 0; static uint32_t at = 0;
+  char k = scanKey();
+  if (k != last && millis() - at > 40) { last = k; at = millis(); if (k) return k; }
+  return 0;
 }
-void resumeSetup(uint32_t now) {
-  if(!admin) return;
-  adminAt=now;
-  if(setupStage==2) {cardEnroll=true; rfSeen=false; ui=UI::WAIT_CARD; note("SETUP 2/3: TAP CARD");}
-  else if(setupStage==3) {
-    ui=UI::SETUP_FINGER;
-    if(fpOnline && !fpBusy && beginFingerEnroll(freeFingerID())) ui=UI::WAIT_FINGER;
-    else note("SETUP 3/3: FP WAIT");
-  } else menuUI();
+
+// ---------- The / van tay ----------
+static bool cardKnown(const String &uid) {
+  return String(DEFAULT_CARDS).length() && (String(",") + DEFAULT_CARDS + ",").indexOf("," + uid + ",") >= 0;
 }
-void serialCommand(String cmd);
-void keypadKey(char key,uint32_t now) {
-  if(!storageOK) {note("NVS ERROR"); return;}
-  if(lockedOut) {note("PIN LOCKOUT 60s"); return;}
-  if(ui==UI::SETUP_FINGER) {
-    if(key=='#') resumeSetup(now);
-    else if(key=='*') menuUI();
-    return;
-  }
-  if(ui==UI::MENU) {
-    if(!admin) {closeUI(); return;}
-    if(key=='*' || key=='0') {closeUI(); note("ADMIN ENDED"); return;}
-    adminAt=now;
-    if(key=='1') {cardEnroll=true; rfSeen=false; ui=UI::WAIT_CARD; note("TAP NEW CARD");}
-    else if(key=='2') {
-      uint16_t id=freeFingerID();
-      if(!id) note("FINGER LIST FULL");
-      else if(beginFingerEnroll(id)) ui=UI::WAIT_FINGER;
-    } else if(key=='3') {firstPINFlow=false; ui=UI::NEW_PIN; pinInput=""; note("ENTER NEW PIN");}
-    else if(key=='4') ui=UI::INFO;
-    else if(key=='5') ui=UI::FORMAT_CONFIRM;
-    return;
-  }
-  if(ui==UI::INFO) {if(key=='*' || key=='#') menuUI(); return;}
-  if(ui==UI::FORMAT_CONFIRM) {
-    if(key=='*') menuUI();
-    else if(key=='#') {serialCommand("FORMATFS"); menuUI();}
-    return;
-  }
-  if(ui==UI::WAIT_CARD || ui==UI::WAIT_FINGER) {
-    if(key=='*') {
-      cardEnroll=false; menuUI();
-      // A fingerprint operation already authorized continues in the worker.
-      if(fpBusy) note("FP STILL RUNNING");
-    }
-    return;
-  }
-  if(!pinSet && ui==UI::HOME) {
-    if(key=='#' && !exitButton.value && !digitalRead(EXIT)) {
-      firstPINFlow=true; setupArmedAt=now; ui=UI::NEW_PIN;
-      pinInput=""; note("RELEASE INSIDE; PIN");
-    } else note("HOLD INSIDE + #");
-    return;
-  }
-  if(key=='*') {
-    if(pinInput.length()) pinInput="";
-    else if(admin) menuUI(); else closeUI();
-    return;
-  }
-  if(key!='#') {
-    if(pinInput.length()<8) pinInput+=key;
-    else {
-      pinInput="";
-      if(ui==UI::HOME || ui==UI::ADMIN_PIN) rejectPIN(); else note("MAX 8 DIGITS");
-    }
-    return;
-  }
-  if(ui==UI::HOME && pinInput.length()==0) {
-    if(admin) menuUI(); else {ui=UI::ADMIN_PIN; note("ENTER ADMIN PIN");}
-    return;
-  }
-  if(ui==UI::HOME || ui==UI::ADMIN_PIN) {
-    bool wantsAdmin=ui==UI::ADMIN_PIN;
-    if(checkPIN(pinInput)) {
-      resetFailures();
-      if(wantsAdmin) {admin=true; adminAt=now; resumeSetup(now); if(!setupStage) note("ADMIN MENU");}
-      else grant("PIN");
-    } else rejectPIN();
-    pinInput=""; return;
-  }
-  if(ui==UI::NEW_PIN) {
-    if(validPIN(pinInput)) {newPIN=pinInput; pinInput=""; ui=UI::CONFIRM_PIN; note("REPEAT NEW PIN");}
-    else {pinInput=""; note("NEED 6-8 DIGITS");}
-    return;
-  }
-  if(ui==UI::CONFIRM_PIN) {
-    bool allowed=firstPINFlow?(!pinSet && now-setupArmedAt<ADMIN_MS):admin;
-    if(!allowed) {closeUI(); note("SETUP EXPIRED"); return;}
-    if(pinInput!=newPIN) {pinInput=""; newPIN=""; ui=UI::NEW_PIN; note("MISMATCH; TRY AGAIN"); return;}
-    bool fresh=firstPINFlow;
-    if(savePIN(pinInput)) {
-      if(fresh && !saveSetupStage(2)) {closeUI(); return;}
-      resetFailures(); admin=true; adminAt=now; menuUI(); beep();
-      note(fresh?"PIN CREATED":"PIN CHANGED"); logEvent(fresh?"PROVISIONED":"PIN_CHANGED");
-      if(fresh) resumeSetup(now);
-    } else {pinInput=""; note("PIN SAVE FAILED");}
-  }
-}
-String uidText(const uint8_t *p,uint8_t n) {
-  String s; char b[3]; for(uint8_t i=0;i<n;++i) {snprintf(b,sizeof(b),"%02X",p[i]); s+=b;} return s;
-}
-bool sameCard(uint8_t i,const uint8_t *p,uint8_t n) {return cards.len[i]==n && memcmp(cards.uid[i],p,n)==0;}
-bool persistCards(const Cards &next) {
-  if(!storageOK || prefs.putBytes("cards",&next,sizeof(next))!=sizeof(next)) return false;
-  cards=next; return true;
-}
-void rfidTick(uint32_t now) {
-  if(now-lastRFID<80) return; lastRFID=now;
-  if(!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
-  String uid=uidText(rfid.uid.uidByte,rfid.uid.size);
-  // Wake/halt behavior differs between cards: reject duplicate UID until 2s quiet.
-  static uint32_t seenAt=0;
-  bool duplicate=rfSeen && uid==lastUID && now-seenAt<2000;
-  rfSeen=true; lastUID=uid; seenAt=now;
-  uint8_t n=rfid.uid.size; uint8_t bytes[10]; memcpy(bytes,rfid.uid.uidByte,n);
+static void checkCard() {
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
+  String uid;
+  for (byte i = 0; i < rfid.uid.size; i++) uid += String(rfid.uid.uidByte[i], HEX);
+  uid.toUpperCase();
   rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
-  if(duplicate) return;
-  int found=-1; for(uint8_t i=0;i<cards.count;++i) if(sameCard(i,bytes,n)) found=i;
-  if(cardEnroll && admin) {
-    cardEnroll=false;
-    if(ui==UI::WAIT_CARD) menuUI();
-    if(found>=0) {note("CARD ALREADY SAVED"); if(setupStage==2 && saveSetupStage(3)) resumeSetup(now); return;}
-    if(cards.count>=MAX_CARDS) {note("CARD LIST FULL"); return;}
-    Cards next=cards; uint8_t i=next.count++; next.len[i]=n; memcpy(next.uid[i],bytes,n);
-    bool saved=persistCards(next);
-    note(saved?"CARD ENROLLED":"NVS WRITE FAILED"); logEvent(status);
-    if(saved && setupStage==2 && saveSetupStage(3)) resumeSetup(now);
-    return;
-  }
-  if(found>=0 && storageOK && pinSet) grant("RFID");
-  else {note("UNKNOWN CARD "+uid); beep(200); logEvent("RFID_UNKNOWN");}
+  if (cardKnown(uid)) unlockDoor("thẻ từ");
+  else { Serial.println("[RFID] the la"); showMsg("THẺ LẠ", "Không mở được"); beep(500); }
 }
-
-// Scanner drives one row LOW, all other rows high impedance (no output contention).
-void keypadTick(uint32_t now) {
-  static uint32_t lastScan=0, changed=0, inputAt=0;
-  static char raw=0, stable=0;
-  if(pinInput.length() && now-inputAt>15000) pinInput="";
-  if(now-lastScan<10) return; lastScan=now;
-  char key=0; uint8_t count=0;
-  for(uint8_t r=0;r<4;++r) {
-    digitalWrite(ROWS[r],LOW); pinMode(ROWS[r],OUTPUT);
-    delayMicroseconds(5);
-    for(uint8_t c=0;c<3;++c) if(!digitalRead(COLS[c])) {key=KEYS[r][c]; ++count;}
-    pinMode(ROWS[r],INPUT);
-  }
-  if(count>1) key=0; // Reject chords/ghosting.
-  if(key!=raw) {raw=key; changed=now;}
-  if(raw==stable || now-changed<35) return; stable=raw;
-  if(!stable) return;
-  inputAt=now;
-  keypadKey(stable,now);
+static void checkFinger() {
+  if (!fpOk) return;
+  static uint32_t last = 0;
+  if (millis() - last < 30) return;
+  last = millis();
+  if (finger.getImage() != FINGERPRINT_OK) return;
+  if (finger.image2Tz() != FINGERPRINT_OK) return;
+  if (finger.fingerSearch() == FINGERPRINT_OK) unlockDoor("vân tay");
+  else { showMsg("SAI VÂN TAY"); beep(500); }
+  uint32_t t0 = millis();
+  while (finger.getImage() != FINGERPRINT_NOFINGER && millis() - t0 < 3000) delay(50);
 }
-void doorTick(uint32_t now) {
-  if(door.update(now)) {
-    if(door.value) {
-      logEvent("DOOR_OPEN");
-      openedAt=now; closePending=false;
-      if(accessCycle) sawOpen=true;
-      else {forced=true; logEvent("FORCED_OPEN"); note("FORCED OPEN");}
-      // Retract immediately if contact opens while bolt is advancing.
-      if(bolt==Bolt::MOVING_LOCK) moveBolt(true);
-    } else {
-      forced=false; held=false; closedAt=now; closePending=true;
-      logEvent("DOOR_CLOSED");
-    }
-  }
-  if(door.value && now-openedAt>=HELD_TIMEOUT && !held) {held=true; logEvent("DOOR_HELD");}
-  if(!door.value && !digitalRead(DOOR) && digitalRead(EXIT) && closePending && now-closedAt>=CLOSE_DELAY) {
-    closePending=false;
-    if(!accessCycle || sawOpen) {accessCycle=false; moveBolt(false);}
-  }
-  if(accessCycle && !sawOpen && !door.value && !digitalRead(DOOR) && digitalRead(EXIT) && now-grantAt>=OPEN_TIMEOUT) {
-    accessCycle=false; moveBolt(false); note("OPEN TIMEOUT");
-  }
+static bool beginFinger(int rx, int tx, uint32_t baud = 57600) {
+  // KHONG goi finger.begin(): ham do mo lai UART1 voi chan mac dinh cua S3 (RX15/TX16)
+  // -> chiem chan servo GPIO16 va cat ket noi van tay. Chi mo cong voi dung chan.
+  fpSerial.begin(baud, SERIAL_8N1, rx, tx);
+  delay(100);
+  return finger.verifyPassword();
 }
-
-void fpSend(int16_t code,uint16_t id=0) {FPEvent e{code,millis(),id}; xQueueSend(fpEvents,&e,0);}
-bool fpWaitImage(uint8_t expected,uint32_t timeout) {
-  uint32_t at=millis();
-  uint8_t errors=0;
-  while(millis()-at<timeout) {
-    uint8_t result=finger.getImage();
-    if(result==expected) return true;
-    if(result==FINGERPRINT_PACKETRECIEVEERR) {if(++errors>=3) return false;}
-    else errors=0;
-    vTaskDelay(pdMS_TO_TICKS(60));
+// Cam bien van tay can thoi gian khoi dong: mo cong 1 lan, thu lai nhieu lan (57600 baud)
+static bool startFinger() {
+  for (uint8_t attempt = 1; attempt <= 6; attempt++) {
+    bool ok = beginFinger(attempt % 2 ? FP_A : FP_B, attempt % 2 ? FP_B : FP_A);
+    Serial.printf("[VAN TAY] lan %u (RX=%d): %s\n", attempt, attempt % 2 ? FP_A : FP_B, ok ? "OK" : "khong tra loi");
+    if (ok) return true;
+    delay(300);
   }
   return false;
 }
-void fingerprintTask(void*) {
-  finger.begin(57600);
-  // AS608 may boot after the ESP32 or be reconnected while the door stays powered.
-  // Keep retrying in this separate task; local unlock and inside button remain live.
-  vTaskDelay(pdMS_TO_TICKS(1000));
-  bool online=false, latched=false, needsWipe=fpWipeRequired;
-  uint8_t transportErrors=0;
-  for(;;) {
-    if(!online) {
-      bool health=false; xQueueOverwrite(fpHealth,&health);
-      if(!finger.verifyPassword()) {vTaskDelay(pdMS_TO_TICKS(2000)); continue;}
-      if(needsWipe) {
-        // New real-time firmware uses a new auth namespace. Erase old AS608
-        // templates once; keep retrying if the sensor is not yet connected.
-        if(finger.emptyDatabase()!=FINGERPRINT_OK) {fpSend(-9); vTaskDelay(pdMS_TO_TICKS(2000)); continue;}
-        needsWipe=false; fpSend(-8);
-      }
-      online=true; transportErrors=0; latched=false;
-      health=true; xQueueOverwrite(fpHealth,&health); fpSend(-6);
-    }
-    uint16_t id;
-    if(xQueueReceive(fpCommands,&id,0)==pdTRUE) {
-      // Blocking sensor exchanges are confined to this task. Main loop remains live.
-      bool ok=fpWaitImage(FINGERPRINT_OK,20000) && finger.image2Tz(1)==FINGERPRINT_OK;
-      if(ok) {fpSend(-5); ok=fpWaitImage(FINGERPRINT_NOFINGER,10000); if(ok) fpSend(-7);}
-      if(ok) ok=fpWaitImage(FINGERPRINT_OK,20000) && finger.image2Tz(2)==FINGERPRINT_OK;
-      if(ok) ok=finger.createModel()==FINGERPRINT_OK && finger.storeModel(id)==FINGERPRINT_OK;
-      fpSend(ok?-3:-4,id); latched=true;
-    } else {
-      uint8_t p=finger.getImage();
-      if(p==FINGERPRINT_PACKETRECIEVEERR) {
-        if(++transportErrors>=3) {online=false; bool health=false; xQueueOverwrite(fpHealth,&health);}
-      } else transportErrors=0;
-      if(p==FINGERPRINT_NOFINGER) latched=false;
-      if(p==FINGERPRINT_OK && !latched) {
-        latched=true;
-        if(finger.image2Tz()==FINGERPRINT_OK && finger.fingerFastSearch()==FINGERPRINT_OK)
-          fpSend(finger.fingerID);
-        else fpSend(-1);
-      }
-    }
-    vTaskDelay(pdMS_TO_TICKS(70));
-  }
-}
-void serialCommand(String cmd) {
-  cmd.trim();
-  if(cmd=="VERSION") {Serial.println(FW_VERSION); return;}
-  if(cmd=="RESET AUTH") {
-    if(!storageOK || exitButton.value || digitalRead(EXIT)) {
-      resetArmed=false; note("HOLD INSIDE TO RESET");
-    } else {
-      resetArmed=true; resetArmedAt=millis(); note("CONFIRM RESET AUTH 15s");
-    }
-    return;
-  }
-  if(cmd=="CONFIRM RESET AUTH") {
-    if(!resetArmed || millis()-resetArmedAt>=15000 || !storageOK || exitButton.value || digitalRead(EXIT)) {
-      resetArmed=false; note("RESET DENIED"); return;
-    }
-    resetArmed=false;
-    if(!prefs.clear()) {storageOK=false; note("RESET NVS FAILED"); return;}
-    // Fail closed even if the following marker write fails.
-    pinSet=false; cards={}; memset(fpAllowed,0,sizeof(fpAllowed)); admin=false; cardEnroll=false;
-    if(prefs.putBool("fpwipe",true)!=1) {
-      storageOK=false; note("RESET NVS FAILED; CHECK NVS"); return;
-    }
-    note("AUTH CLEARED; RESTARTING"); Serial.flush(); ESP.restart(); return;
-  }
-  if(cmd.startsWith("SETUP ")) {
-    // First boot only; physical inside button must remain held through commit.
-    if(!pinSet && !exitButton.value && !digitalRead(EXIT) && savePIN(cmd.substring(6))) {
-      saveSetupStage(2); note("PIN CREATED"); logEvent("PROVISIONED");
-    } else note("SETUP DENIED"); return;
-  }
-  if(cmd.startsWith("ADMIN ")) {
-    if(lockedOut) {note("PIN LOCKOUT"); return;}
-    if(checkPIN(cmd.substring(6))) {admin=true; adminAt=millis(); resetFailures(); note("ADMIN 60s");}
-    else rejectPIN(); return;
-  }
-  if(cmd=="NETWORK STATUS") {
-    String ip=WiFi.localIP().toString();
-    String gateway=WiFi.gatewayIP().toString();
-    Serial.printf("WIFI_STATUS=%d IP=%s GW=%s RSSI=%d\n",
-      int(WiFi.status()), ip.c_str(), gateway.c_str(), WiFi.RSSI());
-    return;
-  }  if(cmd=="STATUS") {
-    Serial.printf("door=%s bolt=%u known=%u PWM=%u PIN=%u cards=%u FS=%u NVS=%u\n",
-      door.value?"OPEN":"CLOSED",unsigned(bolt),servoKnown,servoReady,pinSet,cards.count,fsOK,storageOK);
-    Serial.printf("FP=%u wipePending=%u busy=%u\n",fpOnline,fpWipeRequired,fpBusy);
-    Serial.printf("OLED=%u addr=0x%02X probe3C=%u probe3D=%u SDA=5 SCL=6 I2C=100k\n",
-      oledOK,oledAddress,oledProbe3C,oledProbe3D);
-    Serial.printf("driver=%s postInit=%u\n",useSH1106?"SH1106":"SSD1306",oledPostInit);
-    Serial.printf("CDS_RAW=%u VIB_RAW=%u VIB_ENABLED=%u VIB_POLARITY=%d VIB_COUNT=%lu SETUP_STAGE=%u\n",
-      cdsRaw,vibrationRaw,ENABLE_SW420,SDL_VIBRATION_ACTIVE_LEVEL,(unsigned long)vibrationCount,setupStage);
-    return;
-  }
-  if(cmd=="OLED SH1106" || cmd=="OLED SSD1306") {
-    useSH1106=cmd=="OLED SH1106";
-    oled=useSH1106?static_cast<U8G2*>(&oledSH):static_cast<U8G2*>(&oledSSD);
-    oledOK=false; oledRetry=true; note(useSH1106?"TRY SH1106":"TRY SSD1306"); return;
-  }
-  if(cmd=="OLEDINIT") {oledOK=false; oledRetry=true; note("OLED RETRY REQUESTED"); return;}
-  if(cmd=="END") {closeUI(); note("ADMIN ENDED"); return;}
-  if(!admin || lockedOut) {note("ADMIN REQUIRED"); return;}
-  if(cmd=="ADDCARD") {cardEnroll=true; rfSeen=false; ui=UI::WAIT_CARD; note("TAP NEW CARD");}
-  else if(cmd.startsWith("SETPIN ")) {note(savePIN(cmd.substring(7))?"PIN CHANGED":"PIN SAVE FAILED"); closeUI();}
-  else if(cmd.startsWith("DELCARD ")) {
-    String uid=cmd.substring(8); uid.toUpperCase(); Cards next=cards; bool found=false;
-    for(uint8_t i=0;i<next.count;++i) if(uidText(next.uid[i],next.len[i])==uid) {
-      --next.count; next.len[i]=next.len[next.count]; memcpy(next.uid[i],next.uid[next.count],10); found=true; break;
-    }
-    note(found && persistCards(next)?"CARD DELETED":"CARD DELETE FAILED");
-  } else if(cmd=="CARDS") {
-    for(uint8_t i=0;i<cards.count;++i) Serial.println(uidText(cards.uid[i],cards.len[i]));
-  } else if(cmd.startsWith("ENROLL ")) {
-    String s=cmd.substring(7); bool digits=s.length()>0;
-    for(size_t i=0;i<s.length();++i) if(!isDigit(s[i])) digits=false;
-    int n=s.toInt();
-    // IDs 1..127 fit common AS608; trusted IDs must be revoked before replacement.
-    if(digits && n>=1 && n<=127) {if(beginFingerEnroll(n)) ui=UI::WAIT_FINGER;}
-    else note("BAD FP ID");
-  } else if(cmd=="FORMATFS" && !exitButton.value && !digitalRead(EXIT)) {
-    // Explicit admin plus physical presence; never format automatically at boot.
-    logReader.close(); LittleFS.end(); fsOK=LittleFS.format() && LittleFS.begin(false);
-    note(fsOK?"FS READY":"FS FORMAT FAILED"); logEvent("FS_INITIALIZED");
-  } else if(cmd.startsWith("REVOKEFINGER ")) {
-    String s=cmd.substring(13); bool digits=s.length()>0;
-    for(size_t i=0;i<s.length();++i) if(!isDigit(s[i])) digits=false;
-    int id=s.toInt();
-    if(digits && id>=1 && id<=127) {
-      if(fpBusy && enrollingID==id) fpEnrollmentRevoked=true;
-      uint8_t next[16]; memcpy(next,fpAllowed,16); next[id/8]&=~(1U<<(id%8));
-      if(prefs.putBytes("fpallow",next,16)==16) {memcpy(fpAllowed,next,16); note("FINGER REVOKED");}
-      else note("NVS WRITE FAILED");
-    } else note("BAD FP ID");
-  } else if(cmd=="LOG") {
-    logReader.close();
-    if(fsOK) {logReader=LittleFS.open("/access.log","r");
-      if(logReader) logReader.seek(logReader.size()>2048?logReader.size()-2048:0);}
-    note("LOG: last <=2048 bytes");
-  } else note("UNKNOWN COMMAND");
-}
-void serialTick() {
-  static bool overflow=false;
-  // Bounded parser, no readStringUntil(), no serial echo of secrets.
-  for(uint8_t i=0;i<32 && Serial.available();++i) {
-    char c=Serial.read(); if(c=='\r') continue;
-    if(c=='\n') {if(!overflow) serialCommand(serialLine); serialLine=""; overflow=false;}
-    else if(serialLine.length()<80 && !overflow) serialLine+=c;
-    else {overflow=true; serialLine="";}
-  }
-  if(logReader) {
-    if(!admin || !logReader.available()) logReader.close();
-    else if(Serial.availableForWrite()>=64) {
-      uint8_t b[64]; size_t n=logReader.read(b,sizeof(b)); Serial.write(b,n);
-    }
-  }
-}
-uint8_t probeOLED(uint8_t addr) {
-  Wire.beginTransmission(addr); return Wire.endTransmission();
-}
-void oledService(uint32_t now) {
-  if(!oledRetry && now-oledProbeAt<2000) return;
-  oledRetry=false; oledProbeAt=now;
-  if(oledOK && probeOLED(oledAddress)==0) return;
-  oledOK=false;
-  // Only two short probes; never scan all 126 addresses in the door loop.
-  oledProbe3C=probeOLED(0x3C); oledProbe3D=probeOLED(0x3D);
-  oledAddress=oledProbe3C==0?0x3C:oledProbe3D==0?0x3D:0;
-  if(!oledAddress) return; // Retry later without waiting for the module.
-  // U8g2 GPIO init changes SDA/SCL pin modes. A running Wire.begin() returns
-  // early on Arduino 2.0.17, leaving the peripheral disconnected from pins.
-  // End the probe bus first so U8g2's own Wire.begin(5,6) fully reattaches it.
-  Wire.end();
-  oled->setI2CAddress(oledAddress<<1); // U8g2 uses 8-bit address.
-  oled->setBusClock(100000); oled->begin();
-  Wire.setTimeOut(20);
-  oled->setPowerSave(0); oled->setContrast(180);
-  oledPostInit=probeOLED(oledAddress); oledOK=oledPostInit==0;
-  if(oledOK) {
-    oled->clearBuffer(); oled->setFont(u8g2_font_6x10_tf);
-    oled->drawStr(0,12,"SMART DOOR LOCK");
-    oled->drawStr(0,28,"OLED I2C OK"); oled->sendBuffer();
-    Serial.printf("OLED READY 0x%02X SDA=5 SCL=6\n",oledAddress);
-  }
-}
-void displayTick(uint32_t now) {
-  if(!oledOK || now-lastDisplay<150) return; lastDisplay=now;
-  oled->clearBuffer(); oled->setFont(u8g2_font_6x10_tf);
-  if(!storageOK || lockedOut || ui!=UI::HOME || !pinSet) {
-    String lines[6];
-    if(!storageOK) {lines[0]="STORAGE ERROR"; lines[2]="Inside exit available";}
-    else if(lockedOut) {
-      lines[0]="PIN LOCKOUT";
-      lines[2]="Wait "+String((LOCKOUT_MS-(now-lockoutAt)+999)/1000)+" seconds";
-      lines[4]="Inside exit available";
-    } else if(!pinSet && ui==UI::HOME) {
-      lines[0]="FIRST SETUP"; lines[1]="No PIN saved";
-      lines[2]="Hold INSIDE button"; lines[3]="then press #";
-      lines[5]="No default PIN";
-    } else if(ui==UI::NEW_PIN || ui==UI::CONFIRM_PIN || ui==UI::ADMIN_PIN) {
-      lines[0]=ui==UI::ADMIN_PIN?"ADMIN LOGIN":ui==UI::NEW_PIN?"NEW PIN (6-8 digits)":"REPEAT NEW PIN";
-      lines[1]=""; for(size_t i=0;i<pinInput.length();++i) lines[1]+='*';
-      lines[2]="# Confirm  * Clear";
-      lines[3]=firstPINFlow?"Release INSIDE now":"";
-      lines[4]="Empty + * = Cancel";
-      lines[5]=status.substring(0,21);
-    } else if(ui==UI::MENU) {
-      lines[0]="ADMIN: 1 Add RFID"; lines[1]="2 Add fingerprint";
-      lines[2]="3 Change PIN  4 Info"; lines[3]="5 Init/erase LOG";
-      lines[4]="0 or * Exit";
-      lines[5]=now-statusAt<6000?status.substring(0,21):"Session: 60s idle";
-    } else if(ui==UI::WAIT_CARD) {
-      lines[0]=setupStage==2?"SETUP 2/3: RFID":"REGISTER RFID"; lines[2]="Tap ONE new card";
-      lines[3]="Only during admin"; lines[5]="* Cancel";
-    } else if(ui==UI::WAIT_FINGER) {
-      lines[0]=setupStage==3?"SETUP 3/3: FINGER":"REGISTER FINGER "+String(enrollingID);
-      lines[2]=fpStage==2?"REMOVE finger":fpStage==3?"PLACE SAME finger":"PLACE finger";
-      lines[3]=fpStage==2?"Within 10 seconds":"Within 20 seconds";
-      lines[5]="* Back (job continues)";
-    } else if(ui==UI::SETUP_FINGER) {
-      lines[0]="SETUP 3/3: FINGER";
-      lines[1]=fpOnline?"Sensor ready":"AS608 not ready";
-      lines[2]="# Retry enrollment"; lines[3]="* Admin menu";
-      lines[5]="Inside exit available";
-    } else if(ui==UI::INFO) {
-      uint8_t count=0; for(uint16_t id=1;id<=127;++id) if(fpAllowed[id/8] & (1U<<(id%8))) ++count;
-      lines[0]="PIN: SAVED"; lines[1]="RFID: "+String(cards.count)+" / 24";
-      lines[2]="Fingers: "+String(count)+" / 127";
-      lines[3]=fsOK?"LOG: READY":"LOG: NOT READY (menu5)";
-      lines[4]=fpOnline?"AS608: ONLINE":"AS608: OFFLINE"; lines[5]="* or # Back";
-    } else if(ui==UI::FORMAT_CONFIRM) {
-      lines[0]="ERASE ALL LOG FILES?";
-      lines[1]="Bench maintenance only"; lines[2]="Hold INSIDE + #";
-      lines[3]="Flash format may pause"; lines[5]="* Cancel";
-    }
-    // Alarms remain visible even in setup; credentials never appear as digits.
-    if(forced || held) lines[5]=forced?"ALARM: FORCED OPEN":"ALARM: DOOR HELD";
-    for(uint8_t i=0;i<6;++i) oled->drawStr(0,10+i*10,lines[i].substring(0,21).c_str());
-    oled->sendBuffer(); return;
-  }
-  oled->drawStr(0,10,door.value?"DOOR: OPEN":"DOOR: CLOSED");
-  const char *b=!servoReady?"SERVO PWM ERROR":bolt==Bolt::LOCKED?"LOCKED (command)":bolt==Bolt::UNLOCKED?"UNLOCKED (command)":bolt==Bolt::UNKNOWN?"BOLT UNKNOWN":"SERVO MOVING";
-  oled->drawStr(0,22,b);
-  String line=forced?"ALARM: FORCED":held?"ALARM: HELD":!pinSet?"SETUP VIA SERIAL":lockedOut?"PIN LOCKOUT":status;
-  oled->drawStr(0,34,line.substring(0,21).c_str());
-  String stars="PIN: "; for(size_t i=0;i<pinInput.length();++i) stars+='*';
-  oled->drawStr(0,46,stars.c_str());
-  oled->drawStr(0,58,"Empty # = ADMIN MENU"); oled->sendBuffer();
-}
-void sensorTelemetryTick(uint32_t now) {
-  static uint32_t sampledAt=0, snapshotAt=0, lastVibration=0;
-  static bool wasActive=false;
-  if(now-sampledAt<5) return;
-  sampledAt=now;
-  cdsRaw=digitalRead(CDS);
-  vibrationRaw=ENABLE_SW420?digitalRead(VIBRATION):0;
-  constexpr bool calibrated=SDL_VIBRATION_ACTIVE_LEVEL>=0;
-  bool active=ENABLE_SW420 && calibrated && vibrationRaw==SDL_VIBRATION_ACTIVE_LEVEL;
-  if(active && !wasActive && now-lastVibration>=250) {
-    ++vibrationCount; lastVibration=now; realtimeEvent("VIBRATION_DETECTED");
-  }
-  wasActive=active;
-  if(now-rfidProbeAt>=2000) {
-    rfidProbeAt=now;
-    uint8_t version=rfid.PCD_ReadRegister(MFRC522::VersionReg);
-    rfidDetected=version!=0 && version!=0xFF;
-  }
-  if(now-snapshotAt<25) return;
-  snapshotAt=now;
-  DoorSnapshot s{};
-  s.uptimeMs=now; s.doorOpen=door.value; s.doorRaw=digitalRead(DOOR);
-  s.boltCommand=static_cast<uint8_t>(bolt); s.boltCommandCompleted=servoKnown;
-  s.servoPwmReady=servoReady; s.servoPulseUs=pulseKnown?pulse:0;
-  s.insidePressed=!exitButton.value; s.cdsRaw=cdsRaw;
-  s.vibrationInstalled=ENABLE_SW420; s.vibrationCalibrated=calibrated;
-  s.vibrationRaw=vibrationRaw;
-  // Brief pulses stay visible for 750ms; triggerCount remains cumulative this boot.
-  s.vibrationActive=active || (vibrationCount>0 && now-lastVibration<750);
-  s.vibrationCount=vibrationCount; s.buzzerOn=buzzerOn;
-  s.forcedOpen=forced; s.heldOpen=held; s.pinConfigured=pinSet;
-  s.pinLockout=lockedOut; s.failedPinAttempts=failures;
-  uint32_t elapsed=now-lockoutAt;
-  s.pinLockoutRemainingMs=lockedOut && elapsed<LOCKOUT_MS?LOCKOUT_MS-elapsed:0;
-  s.adminActive=admin; s.rfidDetected=rfidDetected; s.rfidCards=cards.count;
-  s.fingerprintOnline=fpOnline; s.fingerprintBusy=fpBusy;
-  for(uint16_t id=1;id<=127;++id) if(fpAllowed[id/8] & (1U<<(id%8))) ++s.fingerprintCount;
-  s.oledDetected=oledOK; s.oledAddress=oledAddress; s.sh1106=useSH1106;
-  s.nvsReady=storageOK; s.fsReady=fsOK;
-  realtimeSnapshot(s);
-}
+
 void setup() {
-  digitalWrite(BUZZER,HIGH); pinMode(BUZZER,OUTPUT);
-  pinMode(CDS,INPUT);
-  if(ENABLE_SW420) pinMode(VIBRATION,INPUT);
-  door.begin(); exitButton.begin();
-  for(uint8_t p:ROWS) pinMode(p,INPUT);
-  for(uint8_t p:COLS) pinMode(p,INPUT_PULLUP);
-  // CH343 USB-to-UART port: ESP32-S3 UART0 RX44 / TX43.
-#if ARDUINO_USB_CDC_ON_BOOT
-  Serial.begin(115200); Serial.setTxTimeoutMs(0);
-#else
-  Serial.begin(115200,SERIAL_8N1,44,43);
-#endif
-  Serial.println(FW_VERSION);
-  servoReady=ledcSetup(0,50,SERVO_PWM_BITS)>0;
-  if(servoReady) {ledcAttachPin(SERVO,0); ledcWrite(0,0);}
-  Wire.begin(5,6); Wire.setClock(100000); Wire.setTimeOut(20);
-  // Init/retry in loop, after exit input and door state have been serviced.
-  SPI.begin(12,13,11,9); rfid.PCD_Init();
-  uint8_t rfidVersion=rfid.PCD_ReadRegister(MFRC522::VersionReg);
-  rfidDetected=rfidVersion!=0 && rfidVersion!=0xFF;
-  // New auth generation requested by the owner: never import the old PIN/card
-  // whitelist. This namespace and pending wipe persist across future reflashes.
-  storageOK=prefs.begin("doorlock_rt1",false);
-  if(storageOK) {
-    fpWipeRequired=prefs.getBool("fpwipe",false);
-    size_t sn=prefs.isKey("salt")?prefs.getBytesLength("salt"):0;
-    size_t pn=prefs.isKey("pin")?prefs.getBytesLength("pin"):0;
-    if(sn==0 && pn==0) {
-      fpWipeRequired=true;
-      storageOK=prefs.putBool("fpwipe",true)==1 && prefs.putUChar("setup",1)==1;
-      esp_fill_random(salt,sizeof(salt));
-      storageOK=storageOK && prefs.putBytes("salt",salt,sizeof(salt))==sizeof(salt);
-    }
-    else if(sn==sizeof(salt)) prefs.getBytes("salt",salt,sizeof(salt));
-    else storageOK=false; // Corruption: do not silently reset admin credentials.
-    if(storageOK && pn==32) {prefs.getBytes("pin",pinHash,32); pinSet=true;}
-    else if(pn!=0) storageOK=false;
-    size_t fn=prefs.isKey("fpallow")?prefs.getBytesLength("fpallow"):0;
-    if(storageOK && fn==16) prefs.getBytes("fpallow",fpAllowed,16);
-    else if(fn!=0) storageOK=false;
-    failures=prefs.getUChar("fails",0);
-    if(failures>=5) {failures=5; lockedOut=true; lockoutAt=millis();}
-    size_t cn=prefs.isKey("cards")?prefs.getBytesLength("cards"):0;
-    if(storageOK && cn!=0 && cn!=sizeof(cards)) storageOK=false;
-    if(storageOK && cn==sizeof(cards)) {
-      prefs.getBytes("cards",&cards,sizeof(cards)); bool ok=cards.count<=MAX_CARDS;
-      if(ok) for(uint8_t i=0;i<cards.count;++i) if(cards.len[i]!=4 && cards.len[i]!=7 && cards.len[i]!=10) ok=false;
-      if(!ok) {cards={}; storageOK=false;}
-    }
-    setupStage=prefs.getUChar("setup",pinSet?2:1);
-    if(setupStage>3) storageOK=false;
-    if(pinSet && setupStage==1) saveSetupStage(2);
-  }
-  fsOK=LittleFS.begin(false); // Never auto-format on a mount failure.
-  // Fresh device needs one deliberate LittleFS initialization, see README.
-  fpEvents=xQueueCreate(16,sizeof(FPEvent)); fpCommands=xQueueCreate(1,sizeof(uint16_t));
-  fpHealth=xQueueCreate(1,sizeof(bool));
-  fingerSerial.begin(57600,SERIAL_8N1,18,17);
-  if(fpEvents && fpCommands && fpHealth && xTaskCreatePinnedToCore(fingerprintTask,"finger",4096,nullptr,1,nullptr,0)!=pdPASS)
-    note("FP TASK FAILED");
-  openedAt=millis(); closedAt=millis(); closePending=!door.value;
-  realtimeBegin(FW_VERSION);
-  note(!servoReady?"SERVO PWM ERROR":storageOK?"READY":"NVS ERROR"); logEvent("BOOT");
-  if(!exitButton.value) grant("INSIDE");
+  pinMode(PIN_BUZZER, OUTPUT); buzzer(false);
+  pinMode(PIN_DOOR, INPUT_PULLUP);
+  pinMode(PIN_EXIT, INPUT_PULLUP);
+  pinMode(PIN_VIB, INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_VIB), onVib, CHANGE);
+  for (auto p : ROW_PINS) pinMode(p, INPUT_PULLUP);
+  for (auto p : COL_PINS) pinMode(p, INPUT_PULLUP);
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("\n=== KHOA CUA DON GIAN ===");
+
+  oledOk = findOled();
+  if (!oledOk) Serial.println("[OLED] KHONG THAY MAN HINH");
+  for (uint8_t p : KP_EXTRA) pinMode(p, INPUT_PULLUP);   // sau khi do man (gpio_reset_pin)
+  show("Khởi động", "...");
+
+  SPI.begin(RFID_SCK, RFID_MISO, RFID_MOSI, RFID_SS);
+  rfid.PCD_Init();
+  rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);   // nhan the nhanh / xa hon
+  show("Khởi động", "Vân tay...");
+  fpOk = startFinger();
+  if (fpOk) { finger.getTemplateCount(); Serial.printf("[VAN TAY] OK, %d van tay\n", finger.templateCount); }
+  else Serial.println("[VAN TAY] KHONG THAY");
+
+  // servo bat sau cung, tranh sut ap khi cac module dang khoi dong
+  ledcSetup(SERVO_CH, 50, 14);
+  ledcAttachPin(PIN_SERVO, SERVO_CH);
+  servoUs(LOCK_US);   // giu vi tri chot (khong nhay)
+  Serial.printf("Cua dang: %s\n", digitalRead(PIN_DOOR) == LOW ? "DONG" : "MO");
+  lockDoor("khởi động");
+
+  // Wi-Fi: cho toi da 3 s roi chay tiep, mat mang thi tu ket noi lai (khoa van dung binh thuong)
+  show("Khởi động", "Wi-Fi...");
+  Serial.print("Ket noi Wi-Fi");
+  if (net::connectWifi("Khoa-Cua", 3000)) Serial.printf("Wi-Fi OK, IP: %s\n", WiFi.localIP().toString().c_str());
+  else Serial.println("Chua co Wi-Fi, se tu thu lai");
+  net::startMqtt("smart-door-lock-esp32s3", T_STATUS, "{\"deviceId\":\"smart-door-lock\",\"online\":false}");
+  showIdle();
 }
+
 void loop() {
-  uint32_t now=millis();
-  // Highest priority input; can reverse a lock sweep immediately after debounce.
-  if(exitButton.update(now) && !exitButton.value) grant("INSIDE");
-  if(lockedOut && now-lockoutAt>=LOCKOUT_MS) {lockedOut=false; resetFailures(); realtimeEvent("PIN_LOCKOUT_ENDED");}
-  if(resetArmed && now-resetArmedAt>=15000) resetArmed=false;
-  if(admin && now-adminAt>=ADMIN_MS) {closeUI(); note("ADMIN EXPIRED");}
-  if(lockedOut && ui!=UI::HOME) closeUI();
-  if(firstPINFlow && (pinSet || now-setupArmedAt>=ADMIN_MS)) {closeUI(); note("SETUP EXPIRED");}
-  doorTick(now); servoUpdate(now); buzzTick(now);
-  keypadTick(now); serialTick(); rfidTick(now);
-  bool fpHealthy;
-  if(fpHealth && xQueueReceive(fpHealth,&fpHealthy,0)==pdTRUE) {
-    bool nextOnline=fpHealthy && !fpWipeRequired;
-    if(nextOnline!=fpOnline) {fpOnline=nextOnline; realtimeEvent(fpOnline?"FP_READY":"FP_OFFLINE");}
+  // --- Ban phim ---
+  char k = getKey();
+  if (k) Serial.printf("[PHIM] %c\n", k);
+  bool keyBeep = k && !(k == '#' && input == PIN_CODE);   // dung ma thi servo chay ngay, khong bip truoc
+  if (k == '#') {
+    if (input == PIN_CODE) unlockDoor("mã số");
+    else if (input.length()) { showMsg("SAI MÃ", "Nhập lại"); beep(500); }
+    input = "";
+  } else if (k == '*') { input = ""; showIdle(); }
+  else if (k && input.length() < 8) { input += k; msgUntil = 0; show(input.c_str(), "# xác nhận * xóa"); }
+
+  if (keyBeep) beep(25);
+
+  // --- Nut EXIT ---
+  static bool exitPrev = HIGH;
+  bool e = digitalRead(PIN_EXIT);
+  if (exitPrev == HIGH && e == LOW) unlockDoor("nút trong nhà");
+  exitPrev = e;
+
+  // --- The tu / van tay ---
+  checkCard();
+  checkFinger();
+
+  // --- MC-38 ---
+  static bool closedPrev = digitalRead(PIN_DOOR) == LOW;
+  bool closed = digitalRead(PIN_DOOR) == LOW;
+  if (closedPrev && !closed) {
+    Serial.println("[MC-38] CUA MO");
+    if (locked) { showMsg("CẢNH BÁO!", "Cửa bị mở!", 10000); alarmUntil = millis() + 10000; forcedOpen = true; lastEvent = "forced_open"; sendAlert("FORCED_OPEN"); }
+    else { doorWasOpened = true; showMsg("Cửa đang mở"); lastEvent = "door_opened"; }
+    teleDirty = true;
+  } else if (!closedPrev && closed) {
+    closedAt = millis();
+    Serial.println("[MC-38] CUA DONG");
+    if (!locked) { showMsg("CỬA ĐÓNG", "Đang chốt cửa..."); beep(150, 2); lastEvent = "door_closed"; sendAlert("NEED_LOCK"); }
+    teleDirty = true;
   }
-  FPEvent e;
-  if(fpEvents && xQueueReceive(fpEvents,&e,0)==pdTRUE) {
-    if(e.code>0 && millis()-e.at<1500 && pinSet && storageOK) {
-      if(e.code<=127 && (fpAllowed[e.code/8] & (1U<<(e.code%8)))) grant("FINGERPRINT");
-      else {note("FINGER NOT AUTHORIZED"); logEvent("FP_NOT_AUTHORIZED");}
+  closedPrev = closed;
+
+  // --- Cam bien rung: dem xung bang ngat (xung SW-420 rat ngan, doc trong loop se bi lo) ---
+  static uint32_t vibWin = 0;
+  if (millis() - vibWin >= VIB_WINDOW_MS) {
+    uint32_t n = vibEdges; vibEdges = 0; vibWin = millis();
+    if (n) Serial.printf("[RUNG] %lu xung/1s\n", (unsigned long)n);
+    if (n >= VIB_PULSES && locked && millis() >= alarmUntil) {
+      Serial.println("[RUNG] Rung manh khi dang chot!");
+      showMsg("CÓ RUNG!", "Rung mạnh!", 10000);
+      alarmUntil = millis() + 10000;
+      vibAlarm = true; lastEvent = "vibration"; sendAlert("VIBRATION");
     }
-    else if(e.code==-2) {fpOnline=false; note("FP OFFLINE");}
-    else if(e.code==-8) {
-      if(storageOK && prefs.putBool("fpwipe",false)==1) {
-        fpWipeRequired=false; note("OLD FINGERS CLEARED"); logEvent("FP_RESET_CONFIRMED");
-      } else {fpOnline=false; note("FP WIPE NVS FAILED");}
-    }
-    else if(e.code==-9) {fpOnline=false; note("FP CLEAR FAILED");}
-    else if(e.code==-6) {fpOnline=!fpWipeRequired; note(fpOnline?"FP READY":"FP RESET INCOMPLETE");}
-    else if(e.code==-3) {
-      fpBusy=false; fpStage=0;
-      if(ui==UI::WAIT_FINGER) {if(admin) menuUI(); else closeUI();}
-      if(fpEnrollmentRevoked || !storageOK || e.id!=enrollingID || e.id<1 || e.id>127) {
-        note("FINGER NOT AUTHORIZED"); logEvent("FP_ENROLL_CANCELLED");
-      } else {
-        uint8_t next[16]; memcpy(next,fpAllowed,16); next[e.id/8]|=1U<<(e.id%8);
-        if(prefs.putBytes("fpallow",next,16)==16) {
-          memcpy(fpAllowed,next,16); note("FINGER ENROLLED"); logEvent("FP_ENROLLED");
-          if(setupStage==3 && saveSetupStage(0)) {closeUI(); note("SETUP COMPLETE");}
-        }
-        else note("FP NVS SAVE FAILED");
-      }
-      fpEnrollmentRevoked=false;
-    }
-    else if(e.code==-4) {
-      fpBusy=false; fpStage=0;
-      if(ui==UI::WAIT_FINGER) {if(admin) menuUI(); else closeUI();}
-      fpEnrollmentRevoked=false;
-      note("FP ENROLL FAILED");
-      logEvent("FP_ENROLL_FAILED");
-      if(setupStage==3 && admin) ui=UI::SETUP_FINGER;
-    }
-    else if(e.code==-5) {fpStage=2; note("REMOVE FINGER");}
-    else if(e.code==-7) {fpStage=3; note("PLACE SAME FINGER");}
-    else if(e.code==-1) {note("FINGER REJECTED"); logEvent("FP_FAIL");}
   }
-  sensorTelemetryTick(now);
-  oledService(now); displayTick(now); delay(1);
+
+  // --- Wi-Fi / MQTT ---
+  if (net::justConnected) {
+    net::justConnected = false;
+    net::publish(T_STATUS, "{\"deviceId\":\"smart-door-lock\",\"online\":true}", true, 1);
+    net::subscribe(T_COMMAND);
+    Serial.println("[MQTT] Da ket noi");
+    teleDirty = true;
+  }
+  String topic, data;
+  if (net::takeMessage(topic, data) && topic == T_COMMAND) {
+    data.trim();
+    Serial.printf("[MQTT] Lenh: %s\n", data.c_str());
+    if (data == "unlock") { if (locked) unlockDoor("web/app"); else teleDirty = true; }
+    else if (data == "lock") { if (!locked) lockDoor("web/app"); else teleDirty = true; }
+  }
+  static uint32_t lastTele = 0;
+  static bool alarmPrev = false;
+  bool alarmNow = millis() < alarmUntil;
+  if (alarmNow != alarmPrev) { alarmPrev = alarmNow; teleDirty = true; if (!alarmNow) { forcedOpen = vibAlarm = false; } }
+  if (teleDirty || millis() - lastTele >= 5000) { lastTele = millis(); sendTelemetry(); }
+
+  // --- Tu chot ---
+  if (!locked && closed) {
+    if (doorWasOpened && millis() - closedAt > CLOSE_LOCK_MS) lockDoor("cửa đã đóng");
+    else if (!doorWasOpened && millis() - unlockedAt > NO_OPEN_LOCK_MS) lockDoor("hết 10 giây");
+  }
+
+  // --- Coi bao dong ---
+  if (millis() < alarmUntil) buzzer((millis() / 250) % 2 == 0);
+  else if (alarmUntil) { alarmUntil = 0; buzzer(false); }
+
+  // --- Ve man hinh cho ---
+  if (msgUntil && millis() > msgUntil && input.length() == 0) { msgUntil = 0; showIdle(); }
+  delay(5);
 }
-
-

@@ -1,3 +1,5 @@
+> **Lịch sử (08/11/2026), không còn đúng.** Trạng thái hiện tại của firmware: xem [README.md](README.md).
+
 # Device firmware sources
 
 The hardware source snapshots were collected on 2026-11-08. Existing originals remain at their original locations. These folders are not yet integrated with the dashboard or each other.

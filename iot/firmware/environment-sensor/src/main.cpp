@@ -1,314 +1,221 @@
+// SMART KITCHEN - 1 ESP32 (MQ-2, DHT11, Buzzer, TFT, MQTT)
+// Gui trang thai len home/environment-sensor/telemetry, canh bao len .../alert
 #include <Arduino.h>
 #include <WiFi.h>
-#include <esp_now.h>
 #include <DHT.h>
-#include "config_sensor.h"
-#include "protocol.h"
-#include "RealtimeMqtt.h"
+#include <Adafruit_GFX.h>
+#include <Adafruit_ST7735.h>
+#include "config.h"
+#include "mqtt_wifi.h"
 
-// ====================================================================
-// BIẾN NGOẠI VI & ĐỐI TƯỢNG CẢM BIẾN
-// ====================================================================
-static DHT dht(PIN_DHT_DATA, DHT11);
+static DHT dht(PIN_DHT, DHT11);
+static Adafruit_ST7735 tft(TFT_CS, TFT_DC, TFT_MOSI, TFT_SCLK, TFT_RST);
 
-// Bộ lọc trung bình trượt (Moving Average Filter) cho cảm biến MQ-2
-static uint16_t adcSamples[FILTER_WINDOW_SIZE];
-static uint8_t  sampleIndex = 0;
-static uint32_t sampleSum = 0;
-static bool     bufferFilled = false;
-static uint16_t filteredGasAdc = 0;
+static char deviceId[40];
+static char bootId[12];
+static uint32_t sequence = 0;
 
-// Trạng thái hệ thống & Timers
-static AlertLevel currentAlertLevel = LEVEL_WARMUP;
-static unsigned long lastDhtReadTime    = 0;
-static unsigned long lastAdcSampleTime  = 0;
-static unsigned long lastBuzzerToggle   = 0;
-static bool          buzzerState        = false;
+static float temperature = NAN, humidity = NAN;
+static uint16_t gasRaw = 0;
+static uint16_t samples[FILTER_SIZE];
+static uint8_t sampleIdx = 0, sampleCount = 0;
+static AlertLevel level = LEVEL_WARMUP;
+static bool tempHigh = false;
+static bool buzzerOn = false;
+static uint32_t bootAt = 0;
 
-static float currentTemperature = 25.0f;
-static float currentHumidity    = 60.0f;
-
-#if ENABLE_ESPNOW_BROADCAST
-static GasAlertPacket espNowPacket;
-static esp_now_peer_info_t broadcastPeer;
-static const uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-static bool espNowReady = false;
-static uint32_t lastEspNowAttempt = 0;
-static uint32_t lastEspNowSend = 0;
-
-void updateDisplayLink() {
-    const uint32_t now = millis();
-    // Do not let the display lock onto a temporary channel during Wi-Fi scans.
-    if (WiFi.status() != WL_CONNECTED) return;
-    if (!espNowReady) {
-        if (now - lastEspNowAttempt < 2000) return;
-        lastEspNowAttempt = now;
-        // The network task owns Wi-Fi startup and channel selection.
-        if (WiFi.getMode() != WIFI_STA) return;
-        esp_err_t error = esp_now_init();
-        if (error != ESP_OK) return;
-        memset(&broadcastPeer, 0, sizeof(broadcastPeer));
-        memcpy(broadcastPeer.peer_addr, BROADCAST_MAC, 6);
-        broadcastPeer.channel = 0;
-        broadcastPeer.ifidx = WIFI_IF_STA;
-        broadcastPeer.encrypt = false;
-        error = esp_now_add_peer(&broadcastPeer);
-        if (error != ESP_OK && error != ESP_ERR_ESPNOW_EXIST) {
-            esp_now_deinit();
-            return;
-        }
-        espNowReady = true;
-        Serial.println("[DISPLAY] ESP-NOW ready; broadcasting sensor readings.");
-    }
-    if (now - lastEspNowSend < 500) return;
-    lastEspNowSend = now;
-    espNowPacket.packet_id++;
-    espNowPacket.temperature = currentTemperature;
-    espNowPacket.humidity = currentHumidity;
-    espNowPacket.gas_raw = filteredGasAdc;
-    espNowPacket.alert_level = currentAlertLevel;
-    espNowPacket.uptime_ms = now;
-    esp_err_t error = esp_now_send(BROADCAST_MAC, (uint8_t *)&espNowPacket, sizeof(espNowPacket));
-    if (espNowPacket.packet_id % 10 == 0 || error != ESP_OK) {
-        Serial.printf("[DISPLAY] Packet %lu, channel %d, bytes %u, send=%s\n",
-                      (unsigned long)espNowPacket.packet_id, WiFi.channel(),
-                      (unsigned)sizeof(espNowPacket), esp_err_to_name(error));
-    }
-}
-#endif
-
-// ====================================================================
-// BỘ LỌC TRUNG BÌNH TRƯỢT MQ-2
-// ====================================================================
-void updateMq2Filter() {
-    unsigned long now = millis();
-    if (now - lastAdcSampleTime < MQ2_SAMPLE_INTERVAL) return;
-    lastAdcSampleTime = now;
-
-    uint16_t rawAdc = analogRead(PIN_MQ2_AO);
-
-    if (!bufferFilled) {
-        adcSamples[sampleIndex] = rawAdc;
-        sampleSum += rawAdc;
-        sampleIndex++;
-        if (sampleIndex >= FILTER_WINDOW_SIZE) {
-            bufferFilled = true;
-            sampleIndex = 0;
-        }
-        filteredGasAdc = sampleSum / (bufferFilled ? FILTER_WINDOW_SIZE : sampleIndex);
-    } else {
-        sampleSum = sampleSum - adcSamples[sampleIndex] + rawAdc;
-        adcSamples[sampleIndex] = rawAdc;
-        sampleIndex = (sampleIndex + 1) % FILTER_WINDOW_SIZE;
-        filteredGasAdc = sampleSum / FILTER_WINDOW_SIZE;
-    }
+static const char *levelText(AlertLevel l) {
+  switch (l) {
+    case LEVEL_WARMUP: return "WARMUP";
+    case LEVEL_SAFE: return "SAFE";
+    case LEVEL_WARNING: return "WARNING";
+    default: return "DANGER";
+  }
 }
 
-// ====================================================================
-// ĐỌC CẢM BIẾN NHIỆT ĐỘ / ĐỘ ẨM DHT11
-// ====================================================================
-void updateDhtSensor() {
-    unsigned long now = millis();
-    if (now - lastDhtReadTime < DHT_READ_INTERVAL_MS) return;
-    lastDhtReadTime = now;
+static bool warmingUp() { return millis() - bootAt < WARMUP_MS; }
+static uint32_t warmupRemaining() { return warmingUp() ? WARMUP_MS - (millis() - bootAt) : 0; }
 
-    float t = dht.readTemperature();
-    float h = dht.readHumidity();
-
-    if (isnan(t) || isnan(h)) {
-        // Nếu lỗi đọc tạm thời, giữ nguyên giá trị hợp lệ trước đó
-    } else {
-        currentTemperature = t;
-        currentHumidity    = h;
-    }
+// ---------- MQTT ----------
+static void sendTelemetry() {
+  char buf[512];
+  snprintf(buf, sizeof(buf),
+           "{\"schemaVersion\":1,\"deviceId\":\"%s\",\"bootId\":\"%s\",\"kind\":\"state\",\"sequence\":%u,"
+           "\"uptimeMs\":%u,\"data\":{\"temperature\":%.1f,\"humidity\":%.1f,\"gasRaw\":%u,\"alertLevel\":%u,"
+           "\"alertLevelText\":\"%s\",\"buzzerOn\":%s,\"isWarmingUp\":%s,\"warmupRemainingMs\":%u,\"wifiRssi\":%d}}",
+           deviceId, bootId, (unsigned)++sequence, (unsigned)millis(), isnan(temperature) ? 0.0f : temperature,
+           isnan(humidity) ? 0.0f : humidity, gasRaw, level, levelText(level), buzzerOn ? "true" : "false",
+           warmingUp() ? "true" : "false", (unsigned)warmupRemaining(), net::rssi());
+  net::publish(T_TELEMETRY, buf);
 }
 
-// ====================================================================
-// MÁY TRẠNG THÁI XỬ LÝ CẢNH BÁO (KÈM HYSTERESIS CHỐNG NHIỄU)
-// ====================================================================
-void updateAlertState() {
-    unsigned long uptime = millis();
-
-    // 1. Giai đoạn sấy nóng cảm biến MQ-2
-    if (uptime < WARMUP_DURATION_MS) {
-        currentAlertLevel = LEVEL_WARMUP;
-        return;
-    }
-
-    AlertLevel prev = currentAlertLevel;
-
-    // 2. Chuyển trạng thái dựa trên ngưỡng gas và hysteresis
-    switch (currentAlertLevel) {
-        case LEVEL_WARMUP:
-        case LEVEL_SAFE:
-            if (filteredGasAdc >= GAS_THRESH_DANGER) {
-                currentAlertLevel = LEVEL_DANGER;
-            } else if (filteredGasAdc >= GAS_THRESH_WARNING) {
-                currentAlertLevel = LEVEL_WARNING;
-            } else {
-                currentAlertLevel = LEVEL_SAFE;
-            }
-            break;
-
-        case LEVEL_WARNING:
-            if (filteredGasAdc >= GAS_THRESH_DANGER) {
-                currentAlertLevel = LEVEL_DANGER;
-            } else if (filteredGasAdc < (GAS_THRESH_WARNING - GAS_HYSTERESIS)) {
-                currentAlertLevel = LEVEL_SAFE;
-            }
-            break;
-
-        case LEVEL_DANGER:
-            if (filteredGasAdc < (GAS_THRESH_DANGER - GAS_HYSTERESIS)) {
-                if (filteredGasAdc < (GAS_THRESH_WARNING - GAS_HYSTERESIS)) {
-                    currentAlertLevel = LEVEL_SAFE;
-                } else {
-                    currentAlertLevel = LEVEL_WARNING;
-                }
-            }
-            break;
-    }
-
-    // Nếu trạng thái vừa thay đổi, bắn event cảnh báo khẩn cấp lên topic alert
-    if (currentAlertLevel != prev) {
-        if (currentAlertLevel == LEVEL_DANGER) {
-            realtimeMqttSendAlert("GAS_LEAK_DANGER", filteredGasAdc, LEVEL_DANGER);
-        } else if (currentAlertLevel == LEVEL_WARNING) {
-            realtimeMqttSendAlert("GAS_LEAK_WARNING", filteredGasAdc, LEVEL_WARNING);
-        } else if (prev >= LEVEL_WARNING && currentAlertLevel == LEVEL_SAFE) {
-            realtimeMqttSendAlert("GAS_NORMALIZED", filteredGasAdc, LEVEL_SAFE);
-        }
-    }
+static void sendAlert(const char *code) {
+  char buf[320];
+  snprintf(buf, sizeof(buf),
+           "{\"schemaVersion\":1,\"deviceId\":\"%s\",\"bootId\":\"%s\",\"kind\":\"alert\",\"sequence\":%u,"
+           "\"uptimeMs\":%u,\"code\":\"%s\",\"gasRaw\":%u,\"alertLevel\":%u,\"alertLevelText\":\"%s\"}",
+           deviceId, bootId, (unsigned)++sequence, (unsigned)millis(), code, gasRaw, level, levelText(level));
+  Serial.printf("[CANH BAO] %s\n", code);
+  net::publish(T_ALERT, buf, false, 1);
 }
 
-// ====================================================================
-// ĐIỀU KHIỂN CÒI BUZZER PHI CHẶN (NON-BLOCKING)
-// ====================================================================
-void updateBuzzer() {
-    unsigned long now = millis();
-
-    switch (currentAlertLevel) {
-        case LEVEL_WARMUP:
-        case LEVEL_SAFE:
-            if (buzzerState) {
-                digitalWrite(PIN_BUZZER, LOW);
-                buzzerState = false;
-            }
-            break;
-
-        case LEVEL_WARNING:
-            // Cảnh báo: Kêu ngắt quãng (150ms BẬT, 850ms TẮT)
-            if (buzzerState && (now - lastBuzzerToggle >= 150)) {
-                buzzerState = false;
-                digitalWrite(PIN_BUZZER, LOW);
-                lastBuzzerToggle = now;
-            } else if (!buzzerState && (now - lastBuzzerToggle >= 850)) {
-                buzzerState = true;
-                digitalWrite(PIN_BUZZER, HIGH);
-                lastBuzzerToggle = now;
-            }
-            break;
-
-        case LEVEL_DANGER:
-            // Nguy hiểm khẩn cấp: Kêu dồn dập (100ms BẬT, 100ms TẮT)
-            if (buzzerState && (now - lastBuzzerToggle >= 100)) {
-                buzzerState = false;
-                digitalWrite(PIN_BUZZER, LOW);
-                lastBuzzerToggle = now;
-            } else if (!buzzerState && (now - lastBuzzerToggle >= 100)) {
-                buzzerState = true;
-                digitalWrite(PIN_BUZZER, HIGH);
-                lastBuzzerToggle = now;
-            }
-            break;
-    }
+static void sendStatus(bool online, bool retain) {
+  char buf[160];
+  snprintf(buf, sizeof(buf), "{\"schemaVersion\":1,\"deviceId\":\"%s\",\"bootId\":\"%s\",\"online\":%s}",
+           deviceId, bootId, online ? "true" : "false");
+  net::publish(T_STATUS, buf, retain, 1);
 }
 
-// ====================================================================
-// ĐỒNG BỘ SNAPSHOT SANG NETWORK TASK
-// ====================================================================
-void syncSnapshotToNetwork() {
-    unsigned long now = millis();
-    bool warmingUp = (now < WARMUP_DURATION_MS);
-    uint32_t warmupRem = warmingUp ? (WARMUP_DURATION_MS - now) : 0;
-
-    EnvironmentSnapshot snapshot{};
-    snapshot.temperature       = currentTemperature;
-    snapshot.humidity          = currentHumidity;
-    snapshot.gasRaw            = filteredGasAdc;
-    snapshot.alertLevel        = (uint8_t)currentAlertLevel;
-    snapshot.buzzerOn          = buzzerState;
-    snapshot.isWarmingUp       = warmingUp;
-    snapshot.warmupRemainingMs = warmupRem;
-    snapshot.uptimeMs          = now;
-
-    realtimeMqttSendSnapshot(snapshot);
+// ---------- Cam bien ----------
+static void sampleGas() {
+  samples[sampleIdx] = analogRead(PIN_MQ2);
+  sampleIdx = (sampleIdx + 1) % FILTER_SIZE;
+  if (sampleCount < FILTER_SIZE) sampleCount++;
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < sampleCount; i++) sum += samples[i];
+  gasRaw = sum / sampleCount;
 }
 
-// ====================================================================
-// KHỞI ĐỘNG ARDUINO
-// ====================================================================
+static void readDht() {
+  float t = dht.readTemperature(), h = dht.readHumidity();
+  if (!isnan(t)) temperature = t;
+  if (!isnan(h)) humidity = h;
+}
+
+static void updateLevel() {
+  AlertLevel prev = level;
+  const uint16_t W = GAS_WARNING, D = GAS_DANGER;
+  if (warmingUp()) level = LEVEL_WARMUP;
+  else if (gasRaw >= D) level = LEVEL_DANGER;
+  else if (level == LEVEL_DANGER && gasRaw >= D - GAS_HYST) level = LEVEL_DANGER;
+  else if (gasRaw >= W) level = LEVEL_WARNING;
+  else if (level >= LEVEL_WARNING && gasRaw >= W - GAS_HYST) level = LEVEL_WARNING;
+  else level = LEVEL_SAFE;
+
+  if (level != prev) {
+    if (level == LEVEL_WARNING) sendAlert("GAS_LEAK_WARNING");
+    else if (level == LEVEL_DANGER) sendAlert("GAS_LEAK_DANGER");
+    else if (level == LEVEL_SAFE && prev >= LEVEL_WARNING) sendAlert("GAS_NORMALIZED");
+    sendTelemetry();
+  }
+
+  if (!isnan(temperature)) {
+    if (!tempHigh && temperature >= TEMP_HIGH_C) { tempHigh = true; sendAlert("TEMP_HIGH_WARNING"); }
+    else if (tempHigh && temperature < TEMP_HIGH_C - TEMP_HYST_C) { tempHigh = false; sendAlert("TEMP_NORMALIZED"); }
+  }
+}
+
+// Coi: DANGER keu lien tuc, WARNING / nhiet cao keu ngat quang (UOC LUONG)
+static void driveBuzzer() {
+  bool on = false;
+  if (level == LEVEL_DANGER) on = true;
+  else if (level == LEVEL_WARNING || tempHigh) on = (millis() / 500) % 2 == 0;
+  buzzerOn = level >= LEVEL_WARNING || tempHigh;
+  digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
+}
+
+// ---------- Man hinh ----------
+static void drawStatic() {
+  tft.fillScreen(ST77XX_BLACK);
+  tft.setTextSize(1);
+  tft.setTextColor(ST77XX_CYAN);
+  tft.setCursor(4, 4);
+  tft.print("SMART KITCHEN V1");
+  tft.drawFastHLine(0, 15, tft.width(), ST77XX_BLUE);
+  tft.setTextColor(ST77XX_WHITE);
+  tft.setCursor(4, 22);  tft.print("NHIET DO");
+  tft.setCursor(68, 22); tft.print("DO AM");
+}
+
+// Ve chu co MAU NEN (de len chu cu) va dem khoang trang -> khong can xoa man, khong nhay
+static void drawScreen() {
+  char s[24];
+  tft.setTextSize(2);
+  tft.setTextColor(tempHigh ? ST77XX_RED : ST77XX_YELLOW, ST77XX_BLACK);
+  tft.setCursor(4, 34);
+  if (isnan(temperature)) snprintf(s, sizeof(s), "--   "); else snprintf(s, sizeof(s), "%.0fC  ", temperature);
+  tft.print(s);
+  tft.setTextColor(ST77XX_GREEN, ST77XX_BLACK);
+  tft.setCursor(68, 34);
+  if (isnan(humidity)) snprintf(s, sizeof(s), "--   "); else snprintf(s, sizeof(s), "%.0f%%  ", humidity);
+  tft.print(s);
+
+  tft.setTextSize(1);
+  tft.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+  tft.setCursor(4, 60);
+  snprintf(s, sizeof(s), "Gas ADC: %-5u", gasRaw);
+  tft.print(s);
+
+  const char *msg; uint16_t col;
+  if (level == LEVEL_WARMUP)       { snprintf(s, sizeof(s), "DANG SAY MQ-2 %2us", (unsigned)(warmupRemaining() / 1000 + 1)); msg = s; col = ST77XX_YELLOW; }
+  else if (level == LEVEL_DANGER)  { msg = "NGUY HIEM GAS!";  col = ST77XX_RED; }
+  else if (level == LEVEL_WARNING) { msg = "CANH BAO GAS!";   col = ST77XX_ORANGE; }
+  else if (tempHigh)               { msg = "NHIET DO CAO!";   col = ST77XX_RED; }
+  else                             { msg = "AN TOAN (SAFE)";  col = ST77XX_GREEN; }
+  char line[24];
+  snprintf(line, sizeof(line), "%-20s", msg);   // dem trang de xoa chu dai hon truoc do
+  tft.setTextColor(col, ST77XX_BLACK);
+  tft.setCursor(4, 76);
+  tft.print(line);
+
+  tft.setCursor(4, tft.height() - 12);
+  tft.setTextColor(net::mqttConnected ? ST77XX_GREEN : ST77XX_RED, ST77XX_BLACK);
+  tft.print(net::mqttConnected ? "[ONLINE]" : "[OFFLN] ");
+}
+
 void setup() {
-    Serial.begin(115200);
-    delay(1000);
-    Serial.println("\n==================================================");
-    Serial.println("  GRADUATION PROJECT - ENVIRONMENT SENSOR (ESP32)");
-    Serial.println("  Owner: Quynh | Modules: MQ-2, DHT11, Buzzer");
-    Serial.println("==================================================");
+  Serial.begin(115200);
+  bootAt = millis();
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, HIGH); delay(300); digitalWrite(PIN_BUZZER, LOW);   // bip thu coi luc khoi dong
+  analogReadResolution(12);
+  analogSetPinAttenuation(PIN_MQ2, ADC_11db);
+  dht.begin();
 
-    // Cấu hình chân Buzzer
-    pinMode(PIN_BUZZER, OUTPUT);
-    digitalWrite(PIN_BUZZER, LOW);
+  snprintf(deviceId, sizeof(deviceId), "kitchen-sensor-%012llx", (unsigned long long)ESP.getEfuseMac());
+  snprintf(bootId, sizeof(bootId), "%08lx", (unsigned long)esp_random());
 
-    // Cấu hình ADC cho cảm biến khí gas MQ-2
-    analogReadResolution(12);
-    analogSetAttenuation(ADC_11db);
+  Serial.println("\n=== SMART KITCHEN - 1 ESP32 (MQ-2, DHT11, Buzzer, TFT, MQTT) ===");
+  Serial.printf("deviceId: %s | bootId: %s\n", deviceId, bootId);
 
-    // Bắt đầu cảm biến DHT11
-    dht.begin();
+  tft.initR(TFT_INIT_TAB);
+  tft.setRotation(TFT_ROTATION);
+  drawStatic();
 
-    // Khởi tạo FreeRTOS Network Task (Wi-Fi + MQTT)
-    realtimeMqttBegin("env-esp32-v1.0");
+  Serial.print("Ket noi Wi-Fi");
+  if (net::connectWifi(HOSTNAME)) Serial.printf("Wi-Fi OK, IP: %s\n", WiFi.localIP().toString().c_str());
+  else Serial.println("Chua co Wi-Fi, se tu thu lai");
 
-
-    Serial.printf("[WARMUP] Bat dau say cam bien MQ-2 trong %u giay...\n",
-                  WARMUP_DURATION_MS / 1000);
+  char lwt[160];
+  snprintf(lwt, sizeof(lwt), "{\"schemaVersion\":1,\"deviceId\":\"%s\",\"bootId\":\"%s\",\"online\":false}", deviceId, bootId);
+  static String lwtKeep = lwt;   // esp-mqtt giu con tro, phai ton tai suot chuong trinh
+  net::startMqtt(deviceId, T_STATUS, lwtKeep.c_str());
+  Serial.printf("[WARMUP] Say MQ-2 %u giay...\n", (unsigned)(WARMUP_MS / 1000));
 }
 
-// ====================================================================
-// VÒNG LẶP CHÍNH (CHẠY TRÊN CORE 1 - KHÔNG BỊ CHẶN BỞI MẠNG)
-// ====================================================================
 void loop() {
-    // 1. Cập nhật lọc trung bình trượt MQ-2
-    updateMq2Filter();
+  if (net::justConnected) {
+    net::justConnected = false;
+    sendStatus(true, true);
+    Serial.println("[MQTT] Da ket noi");
+    sendTelemetry();
+  }
 
-    // 2. Đọc cảm biến nhiệt độ / độ ẩm DHT11
-    updateDhtSensor();
+  static uint32_t lastSample = 0, lastDht = 0, lastTele = 0, lastScreen = 0;
+  uint32_t now = millis();
+  if (now - lastSample >= SAMPLE_MS) { lastSample = now; sampleGas(); }
+  if (now - lastDht >= DHT_INTERVAL_MS) { lastDht = now; readDht(); }
 
-    // 3. Cập nhật máy trạng thái cảnh báo gas
-    updateAlertState();
+  updateLevel();
+  driveBuzzer();
 
-    // 4. Điều khiển còi buzzer phi chặn
-    updateBuzzer();
-
-    // 5. Đồng bộ snapshot dữ liệu sang Task Mạng MQTT
-    syncSnapshotToNetwork();
-#if ENABLE_ESPNOW_BROADCAST
-    updateDisplayLink();
-#endif
-
-    // 6. In debug ra Serial
-    static unsigned long lastSerialPrint = 0;
-    if (millis() - lastSerialPrint >= 1000) {
-        lastSerialPrint = millis();
-        Serial.printf("[SENSOR] GasADC: %4u | T: %.1fC | H: %.1f%% | Level: %u | MQTT: %s\n",
-                      filteredGasAdc,
-                      currentTemperature,
-                      currentHumidity,
-                      currentAlertLevel,
-                      realtimeMqttIsConnected() ? "ONLINE" : "OFFLINE");
-    }
-
-    delay(20);
+  if (now - lastScreen >= SCREEN_MS) { lastScreen = now; drawScreen(); }
+  if (now - lastTele >= TELEMETRY_MS) {
+    lastTele = now;
+    sendTelemetry();
+    Serial.printf("GasADC: %4u | T: %.1fC | H: %.1f%% | Level: %s | MQTT: %s\n", gasRaw, temperature, humidity,
+                  levelText(level), net::mqttConnected ? "OK" : "OFF");
+  }
+  if (WiFi.status() != WL_CONNECTED) { static uint32_t t; if (now - t > 10000) { t = now; WiFi.reconnect(); } }
+  delay(5);
 }
-

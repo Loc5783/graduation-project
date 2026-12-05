@@ -2,12 +2,12 @@
 
 ## 1. Lấy mã nguồn
 
-Chuẩn bị Git, Node.js 24 kèm npm, một cơ sở dữ liệu MongoDB dành cho phát triển và tài khoản SMTP có địa chỉ gửi đã xác minh. Dùng MongoDB Atlas hoặc MongoDB replica set để hỗ trợ giao dịch khi xử lý sự cố.
+Chuẩn bị Git, Node.js 24 kèm npm, một cơ sở dữ liệu MongoDB dành cho phát triển (MongoDB Community cài trên máy là đủ để demo) và, nếu muốn gửi mã qua email, tài khoản SMTP có địa chỉ gửi đã xác minh. Dùng MongoDB Atlas hoặc MongoDB replica set để hỗ trợ giao dịch khi xử lý sự cố. MongoDB cài trên máy: bật replica set 1 node theo [CLAUDE_HANDOFF.md](../CLAUDE_HANDOFF.md) mục 2 (lệnh `npm --prefix backend run db:replset`).
 
 Mở PowerShell tại thư mục muốn lưu dự án.
 
 ```powershell
-git clone --branch codex/human-centered-web https://github.com/Loc5783/graduation-project.git
+git clone --branch integration https://github.com/Loc5783/graduation-project.git
 cd graduation-project
 ```
 
@@ -31,10 +31,10 @@ notepad .env
 | `SESSION_SECRET`, `EMAIL_CODE_SECRET` | Hai chuỗi riêng. Chạy lệnh bên dưới hai lần để tạo từng chuỗi trên máy. |
 | `ALLOWED_ORIGINS` | `http://localhost:5180` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Điền theo nhà cung cấp email. Cổng 465 dùng TLS, cổng 587 dùng STARTTLS. |
-| `EMAIL_VERIFICATION_REQUIRED` | `true` để xác minh email khi đăng ký |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` để xác minh email khi đăng ký. Máy chưa cấu hình SMTP thì đặt `false`, nếu không sẽ không đăng ký được. |
 | `REQUIRE_EMAIL_2FA`, `SESSION_IDLE_MINUTES` | Ví dụ `false` và `30` để người dùng tự chọn xác thực hai bước và tự đăng xuất sau 30 phút không hoạt động |
 | `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAME_SITE` | `false` và `lax` khi chạy HTTP trên localhost |
-| `IOT_GATEWAY_URL` | Khi dùng thiết bị thật, trỏ đến gateway của hệ thống. Mặc định là `http://127.0.0.1:8001`. |
+| `IOT_SOURCE`, `MQTT_URL` | Giữ `hub` và `mqtt://127.0.0.1:1883`: backend tự nghe MQTT và tự mở broker ở cổng 1883 cho ESP. Chỉ đặt `IOT_SOURCE=gateway` khi dùng gateway Python cũ qua `IOT_GATEWAY_URL`. |
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
@@ -64,8 +64,18 @@ Mở [Smart Home trên máy của bạn](http://localhost:5180). Giữ cả hai 
 1. **Tạo tài khoản.** Chọn đăng ký, nhập email và mật khẩu, mở email lấy mã xác minh rồi nhập mã trên web. Sau khi xác minh, đăng nhập bằng tài khoản vừa tạo. Dùng **Quên mật khẩu** trên trang đăng nhập nếu cần đặt lại.
 2. **Kết nối thiết bị.** Từ **Tổng quan**, chọn **Thêm thiết bị** và nhập mã thiết bị cùng mã ghép nối riêng của thiết bị đã được đăng ký trên hệ thống. Người được chủ sở hữu chia sẻ sẽ thấy thiết bị trong nhóm **Được chia sẻ · Chỉ xem**. Tài khoản mới có thể mở web trước khi có phần cứng.
 3. **Theo dõi nhà.** Đọc sự cố đang mở, bản tin và chế độ sinh hoạt trên **Tổng quan**. Chủ sở hữu có thể đổi giữa Ở nhà, Đi vắng và Đang ngủ. Mở **Xem số đo từ thiết bị** để kiểm tra dữ liệu. Khi có hướng dẫn phù hợp, chọn **Tôi cần làm gì?**.
-4. **Quản lý từng thiết bị.** Mở trang thiết bị để xem trạng thái, lịch sử, **Ai xem được dữ liệu?** và **Sổ bảo trì**. Chủ sở hữu có thêm mục quản lý chia sẻ và thu thập. Web hỗ trợ sáu thiết bị hiện có gồm khóa cửa, cảm biến cửa sổ, cảm biến môi trường, ổ cắm, thùng rác và loa.
+4. **Quản lý từng thiết bị.** Mở trang thiết bị để xem trạng thái, lịch sử, **Ai xem được dữ liệu?** và **Sổ bảo trì**. Chủ sở hữu có thêm mục quản lý chia sẻ và thu thập. Thiết bị có trang riêng: khóa cửa, cửa sổ, cảm biến bếp (môi trường), quạt bếp, đèn 5 phòng, AI Nhà, thùng rác, ổ cắm và loa. Đèn, quạt, AI Nhà, cửa sổ và khóa cửa có nút điều khiển trực tiếp.
 5. **Bảo vệ tài khoản.** Mở **Cài đặt → Bảo mật** để xem thời hạn tự đăng xuất và cấu hình xác thực hai bước qua email. Xem các lần đăng nhập và phiên đang hoạt động tại **Nhật ký & phiên hoạt động**.
+
+Trên database mới, tạo sẵn 9 thiết bị và gán cho tài khoản vừa đăng ký (thay cho việc nhập từng mã ghép nối):
+
+```powershell
+cd backend
+npm run devices:provision                 # tạo thiết bị + file mã ghép nối riêng (gitignored)
+npm run devices:claim -- ban@example.com  # gán các thiết bị chưa có chủ cho tài khoản này
+```
+
+Chạy với board ESP thật (hotspot, broker, app điện thoại): xem [CLAUDE_HANDOFF.md](../CLAUDE_HANDOFF.md).
 
 ## 5. Nếu gặp lỗi
 
