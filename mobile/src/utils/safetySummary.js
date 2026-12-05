@@ -278,7 +278,7 @@ export function evaluateMonitoredAreas({ devices = [], liveData = {}, hubConnect
 
     areas.push({
       key: 'window',
-      name: 'Cảm biến cửa sổ',
+      name: 'Cửa sổ thông minh',
       icon: 'grid',
       statusText,
       statusColor,

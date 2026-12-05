@@ -30,7 +30,7 @@ const DEVICE_CONFIG = {
     color: '#10b981'
   },
   'window-sensor': {
-    name: 'Cảm biến cửa sổ',
+    name: 'Cửa sổ thông minh',
     iconName: 'window-closed-variant',
     iconFamily: 'MaterialCommunityIcons',
     color: '#8b5cf6'
@@ -40,6 +40,24 @@ const DEVICE_CONFIG = {
     iconName: 'volume-high-outline',
     iconFamily: 'Ionicons',
     color: '#0284c7'
+  },
+  lights: {
+    name: 'Đèn 5 khu vực',
+    iconName: 'lightbulb-group-outline',
+    iconFamily: 'MaterialCommunityIcons',
+    color: '#f59e0b'
+  },
+  fan: {
+    name: 'Quạt bếp',
+    iconName: 'fan',
+    iconFamily: 'MaterialCommunityIcons',
+    color: '#0ea5e9'
+  },
+  'ai-nha': {
+    name: 'Trợ lý AI Nhà',
+    iconName: 'mic-outline',
+    iconFamily: 'Ionicons',
+    color: '#7c3aed'
   }
 };
 
@@ -189,7 +207,7 @@ export default function DeviceCard({ device, onPress }) {
 
       case 'smart-bin': {
         const fill = data.fillPercent ?? 0;
-        const isFull = fill >= 90;
+        const isFull = data.full === true || fill >= 80;   // giong firmware: tu 80% la day
 
         return (
           <View style={styles.telemetryContainer}>
@@ -212,7 +230,7 @@ export default function DeviceCard({ device, onPress }) {
             </View>
             <View style={styles.binDetails}>
               <Text style={styles.metricMini}>
-                Nắp: {data.lidOpen ? 'Đang mở' : 'Đã đóng'}
+                {isFull ? 'Đầy: cần đổ rác' : fill >= 50 ? 'Mức: vừa' : 'Mức: ít rác'}
               </Text>
               <Text style={styles.metricMini}>
                 Khoảng cách: {data.distanceCm != null ? `${data.distanceCm} cm` : '--'}
@@ -244,6 +262,56 @@ export default function DeviceCard({ device, onPress }) {
               <Text style={styles.metricValue}>
                 {data.motion ? 'Có người lại gần' : 'Không có chuyển động'}
               </Text>
+            </View>
+          </View>
+        );
+      }
+
+      case 'lights': {
+        const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+        const lit = rooms.filter((r) => r.on);
+        return (
+          <View style={styles.telemetryContainer}>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Đang sáng:</Text>
+              <Text style={[styles.metricValue, { color: lit.length ? '#d97706' : '#1f2937' }]}>
+                {rooms.length ? `${lit.length}/${rooms.length} khu vực` : '--'}
+              </Text>
+            </View>
+            {lit.length > 0 && (
+              <Text style={styles.metricMini} numberOfLines={1}>
+                {lit.map((r) => r.name || r.id).join(', ')}
+              </Text>
+            )}
+          </View>
+        );
+      }
+
+      case 'fan': {
+        const modeText = data.mode === 'on' ? 'Bật tay' : data.mode === 'off' ? 'Tắt tay' : 'Tự động';
+        return (
+          <View style={styles.telemetryContainer}>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Quạt:</Text>
+              <Text style={[styles.metricValue, { color: data.on ? '#0284c7' : '#1f2937' }]}>
+                {data.on == null ? '--' : data.on ? 'Đang chạy' : 'Đang tắt'}
+              </Text>
+            </View>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Chế độ:</Text>
+              <Text style={styles.metricValue}>{modeText}</Text>
+            </View>
+          </View>
+        );
+      }
+
+      case 'ai-nha': {
+        const stateText = { starting: 'Đang khởi động', listening: 'Đang nghe', speaking: 'Đang nói', speaker: 'Chế độ loa' }[data.state];
+        return (
+          <View style={styles.telemetryContainer}>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Trạng thái:</Text>
+              <Text style={styles.metricValue}>{stateText || data.state || '--'}</Text>
             </View>
           </View>
         );

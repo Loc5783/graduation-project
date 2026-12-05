@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { AppState } from 'react-native';
 import {
   getMeApi,
   loginApi,
@@ -6,7 +7,9 @@ import {
   logoutApi,
   verifyEmailApi,
   resendVerificationApi,
-  cancelRegistrationApi
+  cancelRegistrationApi,
+  verifyLoginApi,
+  recordActivityApi
 } from '../api/authApi';
 import { setOnUnauthorized } from '../api/client';
 import { getServerUrl, setServerUrl, getUserInfo, DEFAULT_SERVER_URL } from '../utils/storage';
@@ -14,6 +17,9 @@ import { registerPushNotificationWithServer, unregisterPushOnLogout } from '../s
 import { discoverAndSaveServerUrl } from '../services/serverDiscoveryService';
 
 const AuthContext = createContext(null);
+
+// Báo máy chủ người dùng còn thao tác tối đa 1 lần/phút (máy chủ hủy phiên sau 30 phút không dùng).
+const ACTIVITY_THROTTLE_MS = 60000;
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -81,12 +87,42 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  const lastActivityRef = useRef(0);
+  const markActivity = useCallback(() => {
+    const now = Date.now();
+    if (now - lastActivityRef.current < ACTIVITY_THROTTLE_MS) return;
+    lastActivityRef.current = now;
+    recordActivityApi().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    markActivity();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') markActivity();
+    });
+    return () => sub.remove();
+  }, [currentUser, markActivity]);
+
+  // Bước 2 của đăng nhập 2 bước: nhập mã 6 số gửi qua email.
+  const verifyLogin = useCallback(async ({ challengeId, code }) => {
+    const seq = ++authSeqRef.current;
+    const res = await verifyLoginApi({ challengeId, code });
+    if (seq === authSeqRef.current && isMountedRef.current && res.success && res.data?.user) {
+      lastActivityRef.current = Date.now();
+      setCurrentUser(res.data.user);
+      registerPushNotificationWithServer().catch(() => {});
+    }
+    return res;
+  }, []);
+
   const login = useCallback(async (credentials) => {
     const seq = ++authSeqRef.current;
     setIsLoading(true);
     try {
       const res = await loginApi(credentials);
       if (seq === authSeqRef.current && res.success && res.data?.user) {
+        lastActivityRef.current = Date.now();
         setCurrentUser(res.data.user);
         registerPushNotificationWithServer().catch(() => {});
       }
@@ -151,6 +187,8 @@ export function AuthProvider({ children }) {
         serverDiscovery,
         updateServerUrl,
         login,
+        verifyLogin,
+        markActivity,
         register,
         verifyEmail: verifyEmailApi,
         resendVerification: resendVerificationApi,

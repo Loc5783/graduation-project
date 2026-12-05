@@ -49,6 +49,27 @@ describe('DeviceHub MQTT bridge', () => {
     expect(state.fresh).toBe(false);
   });
 
+  it('reports homeCheckSource like the Python gateway (retained replay and offline are not new samples)', () => {
+    const { hub, client } = connectedHub();
+    const t = 'home/window-sensor/telemetry';
+    client.emit('message', t, buf({ doorOpen: false, alarm: false }), { retain: true });
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('waiting');
+    client.emit('message', t, buf({ doorOpen: false, alarm: false }), { retain: false });
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('sample');
+    client.emit('message', 'home/window-sensor/status', buf({ online: false }));
+    client.emit('message', t, buf({ doorOpen: false }), { retain: false });
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('offline');
+    client.emit('message', 'home/window-sensor/status', buf({ online: true }));
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('waiting');
+    client.emit('message', t, buf({ doorOpen: true }), { retain: false });
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('sample');
+    client.emit('close');
+    expect(hub.deviceState('window-sensor').homeCheckSource).toBe('waiting');
+    expect(hub.deviceState('smart-door-lock').homeCheckSource).toBe('empty');
+    client.emit('message', 'home/fan/telemetry', buf({ on: true }));
+    expect(hub.deviceState('fan').homeCheckSource).toBeUndefined();
+  });
+
   it('ignores malformed topics, invalid ids, non-JSON and arrays', () => {
     const { hub, client } = connectedHub();
     client.emit('message', 'home/fan/telemetry/extra', buf({ on: true }));

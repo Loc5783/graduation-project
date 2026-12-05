@@ -95,7 +95,7 @@ export function AlertProvider({ children }) {
             type: 'security',
             severity: 'CRITICAL',
             title: '🚨 BÁO ĐỘNG CỬA SỔ BỊ CẠY MỞ!',
-            message: 'Cảm biến cửa sổ phát hiện mở cửa hoặc rung chấn bất thường.',
+            message: 'Cửa sổ thông minh phát hiện mở cửa hoặc rung chấn bất thường.',
             deviceId: devId,
             timestamp: new Date()
           });

@@ -30,6 +30,14 @@
           "icon": "./assets/icon.png",
           "color": "#1A73E8"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ],
     "extra": {

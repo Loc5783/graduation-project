@@ -63,3 +63,20 @@ export async function testConnectionApi(candidateUrl = null) {
   if (candidateUrl) options.baseUrl = candidateUrl;
   return await apiRequest('/api/health', options);
 }
+
+// Đăng nhập 2 bước: máy chủ trả 202 + challengeId, mã gửi qua email.
+export async function verifyLoginApi({ challengeId, code }) {
+  const res = await apiRequest('/api/auth/verify-login', {
+    method: 'POST',
+    body: JSON.stringify({ challengeId, code })
+  });
+  if (res.success && res.data?.user) {
+    await setUserInfo(res.data.user);
+  }
+  return res;
+}
+
+// Máy chủ hủy phiên sau một thời gian không thao tác; việc tải dữ liệu nền không tính.
+export function recordActivityApi() {
+  return apiRequest('/api/auth/activity', { method: 'POST', body: '{}' });
+}

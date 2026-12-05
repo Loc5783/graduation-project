@@ -15,12 +15,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen({ onNavigateRegister }) {
-  const { login, serverDiscovery } = useAuth();
+  const { login, verifyLogin } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Đăng nhập 2 bước (bật trong Cài đặt bảo mật trên web): mã 6 số gửi qua email.
+  const [challengeId, setChallengeId] = useState(null);
+  const [securityCode, setSecurityCode] = useState('');
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -31,6 +34,11 @@ export default function LoginScreen({ onNavigateRegister }) {
     setIsSubmitting(true);
     try {
       const res = await login({ email: email.trim(), password });
+      if (res.success && res.code === 'TWO_FACTOR_REQUIRED' && /^[a-f0-9]{64}$/.test(res.data?.challengeId || '')) {
+        setChallengeId(res.data.challengeId);
+        setSecurityCode('');
+        return;
+      }
       if (!res.success) {
         if (res.code === 'EMAIL_NOT_VERIFIED') {
           Alert.alert('Cần xác minh email', res.message || 'Vui lòng nhập mã đã gửi đến email.', [
@@ -48,6 +56,30 @@ export default function LoginScreen({ onNavigateRegister }) {
     }
   };
 
+  const handleVerifyCode = async () => {
+    if (!/^\d{6}$/.test(securityCode)) {
+      Alert.alert('Lỗi', 'Mã bảo mật gồm 6 chữ số.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await verifyLogin({ challengeId, code: securityCode });
+      if (!res.success) {
+        Alert.alert('Mã không đúng', res.message || 'Mã không hợp lệ, hết hạn hoặc đã được sử dụng.');
+      }
+    } catch (err) {
+      Alert.alert('Lỗi hệ thống', err.message || 'Không thể xác minh mã.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const cancelChallenge = () => {
+    setChallengeId(null);
+    setSecurityCode('');
+    setPassword('');
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -63,7 +95,46 @@ export default function LoginScreen({ onNavigateRegister }) {
           <Text style={styles.subTitle}>Hệ thống giám sát an ninh & cảnh báo trực tiếp</Text>
         </View>
 
-        {/* Form đăng nhập */}
+        {challengeId ? (
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Xác thực hai bước</Text>
+            <Text style={styles.codeHint}>
+              Nhập mã 6 số vừa gửi đến email của bạn. Mã hết hạn sau 10 phút. Không chia sẻ mã với bất kỳ ai.
+            </Text>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Mã bảo mật</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="keypad-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, styles.codeInput]}
+                  placeholder="123456"
+                  value={securityCode}
+                  onChangeText={(text) => setSecurityCode(text.replace(/\D/g, '').slice(0, 6))}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                />
+              </View>
+            </View>
+            <TouchableOpacity
+              style={[styles.loginBtn, isSubmitting && styles.disabledBtn]}
+              onPress={handleVerifyCode}
+              disabled={isSubmitting}
+              activeOpacity={0.8}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={styles.loginBtnText}>Xác nhận</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={cancelChallenge} style={styles.registerRow} disabled={isSubmitting}>
+              <Text style={styles.registerLink}>Quay lại đăng nhập</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>Đăng nhập</Text>
 
@@ -132,24 +203,7 @@ export default function LoginScreen({ onNavigateRegister }) {
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* Trạng thái kết nối tự động; người dùng không cần nhập địa chỉ IP. */}
-        <View style={styles.serverCard}>
-          <View style={styles.serverHeader}>
-            <Ionicons name="server-outline" size={18} color="#4b5563" />
-            <Text style={styles.serverHeaderText}>
-              {serverDiscovery?.status === 'connected'
-                ? 'Đã kết nối máy chủ tự động'
-                : serverDiscovery?.status === 'searching'
-                  ? 'Đang tìm máy chủ...'
-                  : 'Chưa tìm thấy máy chủ'}
-            </Text>
-            <View style={[
-              styles.connectionDot,
-              serverDiscovery?.status === 'connected' && styles.connectionDotOnline
-            ]} />
-          </View>
-        </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -259,6 +313,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700'
   },
+  codeHint: {
+    fontSize: 13,
+    color: '#475569',
+    marginBottom: 14,
+    lineHeight: 19
+  },
+  codeInput: {
+    letterSpacing: 6,
+    fontSize: 18
+  },
   registerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -272,33 +336,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#0f766e'
-  },
-  serverCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0'
-  },
-  serverHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  serverHeaderText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#475569',
-    marginHorizontal: 8
-  },
-  connectionDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: '#f59e0b'
-  },
-  connectionDotOnline: {
-    backgroundColor: '#10b981'
   }
 });

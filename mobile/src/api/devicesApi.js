@@ -43,6 +43,15 @@ export async function resetPlugOverloadApi() {
   });
 }
 
+// Gửi lệnh tới ESP qua backend (đèn, quạt, AI Nhà...). Backend kiểm tra quyền chủ sở hữu
+// và danh sách lệnh cho phép; "success" nghĩa là broker đã nhận, chờ telemetry để xác nhận.
+export async function sendDeviceCommandApi(deviceId, command) {
+  return await apiRequest(`/api/live-devices/${encodeURIComponent(deviceId)}/command`, {
+    method: 'POST',
+    body: JSON.stringify({ command })
+  });
+}
+
 // Chia sẻ thiết bị
 export async function getDeviceSharesApi(deviceId) {
   return await apiRequest(`/api/my-devices/${deviceId}/shares`);

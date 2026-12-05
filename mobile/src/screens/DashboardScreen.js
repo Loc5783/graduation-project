@@ -18,9 +18,10 @@ import { deriveSafetySummary } from '../utils/safetySummary';
 import Header from '../components/Header';
 import AlertBanner from '../components/AlertBanner';
 import DeviceCard from '../components/DeviceCard';
+import HomeCheckCard from '../components/HomeCheckCard';
 
 export default function DashboardScreen({ onSelectDevice, onOpenNotifications, onOpenAlerts }) {
-  const { devices, loading, refreshing, reloadAll, claimDevice, liveData } = useDevices();
+  const { devices, loading, refreshing, reloadAll, claimDevice, liveData, liveError } = useDevices();
   const { latestGasLevel, isLiveConnected, activeAlerts } = useAlerts();
 
   const safety = deriveSafetySummary({
@@ -132,6 +133,14 @@ export default function DashboardScreen({ onSelectDevice, onOpenNotifications, o
             </View>
           </View>
         </View>
+
+        <HomeCheckCard
+          devices={devices}
+          liveData={liveData}
+          loading={loading}
+          error={liveError}
+          onSelectDevice={onSelectDevice}
+        />
 
         {/* Tiêu đề danh sách thiết bị */}
         <View style={styles.sectionHeader}>

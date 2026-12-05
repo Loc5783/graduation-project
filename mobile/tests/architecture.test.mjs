@@ -194,3 +194,20 @@ test('getEnvironmentStatus & isValidExpoProjectId enforce fail-closed validation
   assert.equal(isValidExpoProjectId('not-a-uuid'), false);
   assert.equal(isValidExpoProjectId(null), false);
 });
+
+import { evaluateHomeCheck } from '../src/utils/homeCheck.js';
+
+test('home check matches web rules for doors and gas', () => {
+  const fresh = { brokerConnected: true, homeCheckSource: 'sample', fresh: true, ageSeconds: 2 };
+  const win = { id: 'window-sensor' };
+  const door = { id: 'smart-door-lock' };
+  const env = { id: 'environment-sensor' };
+  assert.deepEqual(evaluateHomeCheck(win, { ...fresh, data: { doorOpen: false, alarm: false } }), { group: 'normal', reason: 'closed' });
+  assert.deepEqual(evaluateHomeCheck(win, { ...fresh, data: { doorOpen: true, alarm: false } }), { group: 'action', reason: 'open' });
+  assert.deepEqual(evaluateHomeCheck(door, { ...fresh, data: { doorOpen: false, tamper: true } }), { group: 'urgent', reason: 'alarm' });
+  assert.deepEqual(evaluateHomeCheck(door, { ...fresh, data: { doorOpen: false, alarm: false } }), { group: 'unknown', reason: 'bolt' });
+  assert.deepEqual(evaluateHomeCheck(env, { ...fresh, data: { alertLevel: 3, alertLevelText: 'DANGER', isWarmingUp: false } }), { group: 'urgent', reason: 'gasDanger' });
+  assert.deepEqual(evaluateHomeCheck(win, { ...fresh, ageSeconds: 20, data: { doorOpen: false } }).reason, 'stale');
+  assert.equal(evaluateHomeCheck(win, { ...fresh, homeCheckSource: 'offline', data: {} }).reason, 'offline');
+  assert.equal(evaluateHomeCheck({ ...win, collectionEnabled: false }, undefined).reason, 'paused');
+});

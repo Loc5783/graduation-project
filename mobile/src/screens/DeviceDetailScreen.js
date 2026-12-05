@@ -15,6 +15,7 @@ import { useDevices } from '../context/DevicesContext';
 import { getDeviceHistoryApi } from '../api/devicesApi';
 import { getEnvironmentStatus } from '../utils/environmentStatus';
 import { telemetryEntries, historySummary } from '../utils/telemetryDisplay';
+import HomeControlPanel, { CONTROLLABLE_DEVICES } from '../components/HomeControlPanel';
 
 export default function DeviceDetailScreen({ device, onBack }) {
   const { liveData, updateDeviceName, unclaimDevice } = useDevices();
@@ -154,6 +155,9 @@ export default function DeviceDetailScreen({ device, onBack }) {
             </View>
           </View>
         )}
+
+        {/* Điều khiển đèn / quạt / AI Nhà */}
+        {CONTROLLABLE_DEVICES.includes(device.id) && <HomeControlPanel device={device} />}
 
         {/* Bảng Dữ liệu viễn trắc tức thời */}
         <View style={styles.card}>

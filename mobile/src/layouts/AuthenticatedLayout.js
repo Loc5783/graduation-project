@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import BottomTabBar from '../components/BottomTabBar';
+import { useAuth } from '../context/AuthContext';
 
 export default function AuthenticatedLayout({
   children,
@@ -13,8 +14,10 @@ export default function AuthenticatedLayout({
   isDark,
   fontScale
 }) {
+  const { markActivity } = useAuth();
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    // Mỗi lần chạm màn hình được tính là đang dùng app (đã giới hạn 1 lần/phút trong AuthContext).
+    <View style={[styles.container, { backgroundColor: colors.background }]} onTouchStart={markActivity}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.screenArea}>
         {children}

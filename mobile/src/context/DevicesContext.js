@@ -6,7 +6,8 @@ import {
   resetPlugOverloadApi,
   claimDeviceApi,
   updateDeviceApi,
-  unclaimDeviceApi
+  unclaimDeviceApi,
+  sendDeviceCommandApi
 } from '../api/devicesApi';
 import { useAuth } from './AuthContext';
 
@@ -18,6 +19,7 @@ export function DevicesProvider({ children }) {
 
   const [store, setStore] = useState({ ownerKey: null, devices: [], liveData: {} });
   const [refreshing, setRefreshing] = useState(false);
+  const [liveError, setLiveError] = useState(false);
 
   const authGenRef = useRef(0);
   const userKeyRef = useRef(userKey);
@@ -29,7 +31,6 @@ export function DevicesProvider({ children }) {
     try {
       const res = await getMyDevicesApi();
       if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
-      console.log('[DevicesContext] my-devices response:', JSON.stringify(res));
       if (res.success && Array.isArray(res.data?.devices)) {
         setStore((prev) => ({
           ownerKey: activeKey,
@@ -49,13 +50,19 @@ export function DevicesProvider({ children }) {
     try {
       const res = await getLiveDevicesApi();
       if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
+      setLiveError(!res.success);
       if (res.success && Array.isArray(res.data?.devices)) {
         const map = {};
         res.data.devices.forEach((d) => {
           map[d.id] = {
             brokerConnected: d.brokerConnected,
             fresh: d.fresh,
-            telemetryAgeSeconds: d.telemetryAgeSeconds,
+            telemetryAgeSeconds: d.telemetryAgeSeconds ?? d.ageSeconds,
+            ageSeconds: d.ageSeconds,
+            homeCheckSource: d.homeCheckSource,
+            awaitingNewReading: d.awaitingNewReading === true,
+            collectionEnabled: d.collectionEnabled,
+            hasData: Boolean(d.data),
             data: d.data || {}
           };
         });
@@ -66,6 +73,7 @@ export function DevicesProvider({ children }) {
         }));
       }
     } catch (err) {
+      setLiveError(true);
       console.warn('Lỗi tải telemetry:', err);
     }
   }, []);
@@ -130,6 +138,15 @@ export function DevicesProvider({ children }) {
     return res;
   };
 
+  const sendDeviceCommand = async (deviceId, command) => {
+    const res = await sendDeviceCommandApi(deviceId, command);
+    if (res.success) {
+      // ESP gửi telemetry ngay sau khi chạy lệnh; đợi một nhịp rồi tải lại trạng thái.
+      setTimeout(refreshLiveData, 600);
+    }
+    return res;
+  };
+
   const claimDevice = async ({ code, pairingSecret }) => {
     const res = await claimDeviceApi({ code, pairingSecret });
     if (res.success) {
@@ -163,11 +180,13 @@ export function DevicesProvider({ children }) {
       value={{
         devices: scopedDevices,
         liveData: scopedLiveData,
+        liveError: isScopedToCurrentUser && liveError,
         loading: Boolean(userKey) && refreshing && scopedDevices.length === 0,
         refreshing: Boolean(userKey) && refreshing,
         reloadAll,
         togglePlug,
         resetPlugOverload,
+        sendDeviceCommand,
         claimDevice,
         updateDeviceName,
         unclaimDevice

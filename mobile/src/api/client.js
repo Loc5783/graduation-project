@@ -63,7 +63,7 @@ export async function apiRequest(endpoint, options = {}) {
       }
     }
 
-    if (res.status === 401 && !endpoint.includes('/api/auth/login') && !endpoint.includes('/api/auth/register') && !endpoint.includes('/api/health')) {
+    if (res.status === 401 && !endpoint.includes('/api/auth/login') && !endpoint.includes('/api/auth/verify-login') && !endpoint.includes('/api/auth/register') && !endpoint.includes('/api/health')) {
       // Hết phiên làm việc
       await setSessionCookie(null);
       if (typeof onUnauthorizedCallback === 'function') {

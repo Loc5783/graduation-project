@@ -1,9 +1,10 @@
 const LABELS = {
-  sensorOk: 'Cảm biến', distanceCm: 'Khoảng cách', fillPercent: 'Mức đầy', lidOpen: 'Nắp', mode: 'Chế độ',
+  sensorOk: 'Cảm biến', distanceCm: 'Khoảng cách', fillPercent: 'Mức đầy', lidOpen: 'Nắp', mode: 'Chế độ', level: 'Mức rác', full: 'Đầy',
   doorOpen: 'Cửa', motion: 'Chuyển động', alarm: 'Báo động', forcedOpen: 'Mở cưỡng bức', heldOpen: 'Mở lâu',
   temperature: 'Nhiệt độ', humidity: 'Độ ẩm', gasRaw: 'Cảm biến gas', alertLevel: 'Mức cảnh báo',
   alertLevelText: 'Trạng thái gas', isWarmingUp: 'Đang làm nóng', buzzerOn: 'Còi', wifiRssi: 'Tín hiệu Wi-Fi',
-  relay: 'Rơ-le', fan: 'Quạt', auto: 'Tự động', auto_mode: 'Chế độ tự động', light: 'Đèn', overload: 'Quá tải'
+  relay: 'Rơ-le', fan: 'Quạt', auto: 'Tự động', auto_mode: 'Chế độ tự động', light: 'Đèn', overload: 'Quá tải',
+  on: 'Đang chạy', reason: 'Lý do', sensorOnline: 'Cảm biến bếp', state: 'Trạng thái', noiseFloor: 'Mức ồn nền'
 };
 
 const UNITS = { distanceCm: ' cm', fillPercent: '%', temperature: '°C', humidity: '%', gasRaw: ' ADC', wifiRssi: ' dBm' };
@@ -11,7 +12,8 @@ const BOOLEAN_TEXT = {
   sensorOk: ['Lỗi', 'Hoạt động'], lidOpen: ['Đóng', 'Mở'], doorOpen: ['Đóng', 'Mở'],
   motion: ['Không phát hiện', 'Có người/chuyển động'], alarm: ['Không', 'Có'],
   forcedOpen: ['Không', 'Có'], heldOpen: ['Không', 'Có'], isWarmingUp: ['Không', 'Có'],
-  buzzerOn: ['Tắt', 'Bật'], relay: ['Tắt', 'Bật'], fan: ['Tắt', 'Bật'], overload: ['Không', 'Có']
+  buzzerOn: ['Tắt', 'Bật'], relay: ['Tắt', 'Bật'], fan: ['Tắt', 'Bật'], overload: ['Không', 'Có'],
+  on: ['Không', 'Có'], sensorOnline: ['Mất kết nối', 'Đang kết nối']
 };
 
 export function telemetryEntries(data) {

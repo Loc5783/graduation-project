@@ -9,6 +9,8 @@ const DEVICE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const MESSAGE_KINDS = new Set(['status', 'telemetry', 'alert', 'ack']);
 const MAX_DEVICES = 32;
 const MAX_PAYLOAD_BYTES = 8192;
+// Giống iot/gateway/bridge.py: Kiểm tra nhà chỉ kết luận từ số đo mới thật, không từ bản tin giữ lại.
+const HOME_CHECK_DEVICES = new Set(['window-sensor', 'smart-door-lock', 'environment-sensor']);
 
 /**
  * Bridge MQTT chung: nghe mọi ESP trên `home/<deviceId>/<kind>`, giữ bản tin mới nhất
@@ -24,11 +26,12 @@ export function createDeviceHub({
   now = () => Date.now()
 } = {}) {
   const devices = new Map();
+  const homeSources = new Map();
   let client = null;
   let connected = false;
   let stopped = false;
 
-  function ingest(topic, payload) {
+  function ingest(topic, payload, { retain = false } = {}) {
     const parts = topic.split('/');
     if (parts.length !== 3 || parts[0] !== 'home' || !MESSAGE_KINDS.has(parts[2])) return false;
     const [, deviceId, topicKind] = parts;
@@ -50,6 +53,12 @@ export function createDeviceHub({
     // Firmware cũ gửi sự kiện qua topic telemetry với kind=event; tách riêng để không đè số đo.
     const kind = topicKind === 'telemetry' && doc.kind === 'event' ? 'event' : topicKind;
     devices.get(deviceId)[kind] = { payload: doc, receivedAt: now() };
+    if (HOME_CHECK_DEVICES.has(deviceId)) {
+      const previous = homeSources.get(deviceId);
+      if (kind === 'status' && doc.online === false) homeSources.set(deviceId, 'offline');
+      else if (kind === 'status' && doc.online === true && previous === 'offline') homeSources.set(deviceId, 'waiting');
+      else if (kind === 'telemetry' && previous !== 'offline') homeSources.set(deviceId, retain ? 'waiting' : 'sample');
+    }
     return true;
   }
 
@@ -57,6 +66,7 @@ export function createDeviceHub({
     const messages = devices.get(deviceId) || {};
     const at = now();
     const state = { device: deviceId, brokerConnected: connected };
+    if (HOME_CHECK_DEVICES.has(deviceId)) state.homeCheckSource = homeSources.get(deviceId) || 'empty';
     for (const [kind, item] of Object.entries(messages)) {
       state[kind] = item.payload;
       state[`${kind}AgeSeconds`] = Math.round((at - item.receivedAt) / 100) / 10;
@@ -95,10 +105,13 @@ export function createDeviceHub({
           else logger.warn('[DeviceHub] Subscribe thất bại:', error.message);
         });
       });
-      client.on('message', (topic, payload) => {
-        if (!stopped) ingest(topic, payload);
+      client.on('message', (topic, payload, packet) => {
+        if (!stopped) ingest(topic, payload, { retain: Boolean(packet?.retain) });
       });
-      const down = () => { connected = false; };
+      const down = () => {
+        connected = false;
+        for (const id of homeSources.keys()) homeSources.set(id, 'waiting');
+      };
       client.on('offline', down);
       client.on('close', down);
       client.on('error', (err) => {
