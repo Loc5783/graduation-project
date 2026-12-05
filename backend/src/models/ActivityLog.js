@@ -5,7 +5,7 @@ const activityLogSchema = new mongoose.Schema({
     'REGISTER', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'DEVICE_SHARED', 'DEVICE_SHARE_REVOKED',
     'SHARED_VIEWER_LOGIN', 'SHARED_DEVICE_VIEW', 'DEVICE_DATA_READ', 'DEVICE_COLLECTION_CHANGED',
     'UNUSUAL_DATA_ACCESS', 'HOUSE_MODE_CHANGED', 'DEVICE_MAINTENANCE_CREATED', 'DEVICE_MAINTENANCE_RESOLVED',
-    'INCIDENT_RESOLVED'
+    'INCIDENT_RESOLVED', 'DEVICE_COMMAND_SENT'
   ] },
   actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

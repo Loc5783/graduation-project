@@ -34,13 +34,6 @@ export default function BinActivityLog({ events = [] }) {
           </button>
           <button
             type="button"
-            className={`bin-filter-btn ${filter === 'lid' ? 'is-active' : ''}`}
-            onClick={() => setFilter('lid')}
-          >
-            {isEn ? 'Lid' : 'Nắp'}
-          </button>
-          <button
-            type="button"
             className={`bin-filter-btn ${filter === 'mode' ? 'is-active' : ''}`}
             onClick={() => setFilter('mode')}
           >

@@ -114,4 +114,33 @@ describe('durable device observations', () => {
     const alert = await Notification.findOne({ userId: owner._id, eventCode: 'DEVICE_ALERT' });
     expect(alert.params).toMatchObject({ deviceId: 'window-sensor', alertKind: 'WINDOW_ALARM' });
   });
+
+  it('never records or alerts on simulator data, then records the real device normally', async () => {
+    const owner = await User.create({ name: 'Sim Owner', email: 'sim.owner@example.com', passwordHash: 'test-hash', role: 'member', owned: [] });
+    await RegisteredDevice.create({
+      code: 'CBCC01', deviceId: 'window-sensor',
+      claimSecretHash: await hashPairingSecret('pairing-secret-window-1234'),
+      ownerUserId: owner._id, claimedAt: new Date(Date.now() - 60000)
+    });
+
+    let telemetry = { doorOpen: true, alarm: true, simulated: true };
+    let fresh = true;
+    const fetchImpl = async () => ({ ok: true, text: async () => JSON.stringify({ 'window-sensor': {
+      brokerConnected: true, fresh, telemetryAgeSeconds: fresh ? 1 : 30, telemetry
+    } }) });
+    const observer = createDeviceObserver({ fetchImpl });
+
+    await observer.poll(); // giả lập có báo động
+    fresh = false;
+    await observer.poll(); // giả lập dừng → không được sinh cảnh báo "mất kết nối"
+    expect(await DeviceObservation.countDocuments({})).toBe(0);
+    expect(await Notification.countDocuments({})).toBe(0);
+
+    telemetry = { doorOpen: false, alarm: false };
+    fresh = true;
+    await observer.poll(); // thiết bị thật gửi dữ liệu
+    const rows = await DeviceObservation.find({ deviceId: 'window-sensor' }).lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ fresh: true, data: { doorOpen: false, alarm: false } });
+  });
 });

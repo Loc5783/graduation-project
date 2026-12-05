@@ -99,7 +99,7 @@ describe('Smart Trash Bin Dashboard Tests', () => {
     vi.useRealTimers();
   });
 
-  it('1. Render dashboard với dữ liệu thật hợp lệ: 55%, 15.2 cm, Nắp đóng, chế độ AUTO', () => {
+  it('1. Render dashboard với dữ liệu thật hợp lệ: 55%, 15.2 cm, không còn hiện nắp/chế độ', () => {
     act(() => {
       root.render(<SmartBinDashboard />);
     });
@@ -107,8 +107,8 @@ describe('Smart Trash Bin Dashboard Tests', () => {
     expect(host.textContent).toContain('Thùng rác thông minh');
     expect(host.textContent).toContain('55%');
     expect(host.textContent).toContain('15.2 cm');
-    expect(host.textContent).toContain('Đang đóng');
-    expect(host.textContent).toContain('AUTO');
+    expect(host.textContent).not.toContain('NẮP');
+    expect(host.textContent).not.toContain('CHẾ ĐỘ');
   });
 
   it('hiển thị nội dung cảnh báo khi gateway trả trạng thái lỗi dạng boolean', () => {

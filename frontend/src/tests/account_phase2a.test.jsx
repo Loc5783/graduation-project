@@ -228,9 +228,11 @@ describe('Giai đoạn 2A: Thông tin Tài khoản thật & Cập nhật Hồ s�
       });
 
       const deviceItems = container.querySelectorAll('.account-device-item');
-      expect(deviceItems.length).toBe(2);
+      // Hẹn giờ thiết bị (smart-plug) đã bỏ khỏi giao diện nên không hiện trong danh sách
+      expect(deviceItems.length).toBe(1);
       expect(container.textContent).toContain('Loa thông minh');
-      expect(container.textContent).toContain('Hẹn giờ thiết bị thông minh');
+      expect(container.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
+      expect(container.textContent).not.toContain('smart-plug');
 
       // Có link tới /devices/smart-speaker
       const links = Array.from(container.querySelectorAll('.account-dev-link'));

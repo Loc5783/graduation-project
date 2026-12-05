@@ -5,9 +5,12 @@ import AnomalyFeedback from '../models/AnomalyFeedback.js';
 const DEVICE_FRIENDLY_NAMES = {
   'smart-bin': 'Thùng rác thông minh',
   'smart-door-lock': 'Khóa cửa thông minh',
-  'smart-plug': 'Ổ cắm điện thông minh',
+  'smart-plug': 'Hẹn giờ thiết bị thông minh',
   'environment-sensor': 'Cảm biến môi trường',
-  'smart-speaker': 'Loa thông minh'
+  'smart-speaker': 'Loa thông minh',
+  'ai-nha': 'Trợ lý AI Nhà',
+  fan: 'Quạt bếp',
+  lights: 'Đèn 5 khu vực'
 };
 
 /**

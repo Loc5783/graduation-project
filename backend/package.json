@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "vitest run",
-    "devices:provision": "node scripts/provisionDevices.js --apply"
+    "devices:provision": "node scripts/provisionDevices.js --apply",
+    "devices:simulate": "node scripts/simulateEspDevices.js"
   },
   "keywords": [
     "smarthome",

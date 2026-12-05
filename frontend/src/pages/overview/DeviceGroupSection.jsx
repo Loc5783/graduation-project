@@ -3,6 +3,7 @@ import DeviceStatusCard from './DeviceStatusCard.jsx';
 
 export default function DeviceGroupSection({
   group,
+  liveDeviceIds,
   access,
   liveDevices,
   hasMyDevicesProvider,
@@ -44,7 +45,7 @@ export default function DeviceGroupSection({
           </div>
           <details className="device-readings">
             <summary>{isEn ? 'View sensor readings' : 'Xem số đo từ thiết bị'}</summary>
-            <LiveDevicePanel allowedDeviceIds={group.map((device) => device.id)} />
+            <LiveDevicePanel allowedDeviceIds={liveDeviceIds || group.map((device) => device.id)} />
           </details>
         </>
       ) : (

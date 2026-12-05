@@ -354,7 +354,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
   // 4. Tổng quan (Overview) & Chi tiết thiết bị (DevicePage)
   // ==========================================================================
   describe('4. Bảng điều khiển (Overview & DevicePage)', () => {
-    it('Overview hiển thị đủ 5 thẻ thiết bị và trạng thái "Chưa kết nối dữ liệu"', async () => {
+    it('Overview hiển thị đủ 6 thẻ thiết bị và trạng thái "Mất kết nối" khi chưa có dữ liệu', async () => {
       await act(async () => {
         root.render(
           <LanguageProvider>
@@ -366,18 +366,18 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       });
 
       const cards = container.querySelectorAll('.overview-card');
-      expect(cards).toHaveLength(5);
+      expect(cards).toHaveLength(6);
 
-      deviceConfigs.forEach((cfg) => {
-        expect(container.textContent).toContain(cfg.name);
-        expect(container.textContent).toContain(cfg.owner);
+      ['Thùng rác thông minh', 'Khóa cửa thông minh', 'Trợ lý AI', 'Nhà bếp', 'Đèn 5 khu vực'].forEach((name) => {
+        expect(container.textContent).toContain(name);
       });
+      expect(container.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
 
-      expect(container.textContent).toContain('Chưa kết nối dữ liệu');
+      expect(container.textContent).toContain('Mất kết nối');
       expect(container.textContent).toContain('Chi tiết & Cấu hình →');
     });
 
-    it('Overview hiển thị tên 5 thiết bị bằng tiếng Anh khi đổi sang EN và giữ nguyên người phụ trách', async () => {
+    it('Overview hiển thị tên 5 mục thiết bị bằng tiếng Anh khi đổi sang EN và giữ nguyên người phụ trách', async () => {
       function TestOverviewWithToggle() {
         return (
           <LanguageProvider>
@@ -395,7 +395,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
 
       // Mặc định VI: chứa tên tiếng Việt
       expect(container.textContent).toContain('Khóa cửa thông minh');
-      expect(container.textContent).toContain('Loa thông minh');
+      expect(container.textContent).toContain('Nhà bếp');
 
       // Chuyển sang EN
       const enBtn = container.querySelectorAll('.lang-toggle-btn')[1];
@@ -403,26 +403,22 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
         enBtn.click();
       });
 
-      // Tên tiếng Anh của 5 thiết bị
+      // Tên tiếng Anh của 5 mục thiết bị
       expect(container.textContent).toContain('Smart Door Lock');
-      expect(container.textContent).toContain('Smart Speaker');
-      expect(container.textContent).toContain('Window Sensor');
-      expect(container.textContent).toContain('Smart Device Timer');
-      expect(container.textContent).toContain('Environment Sensor');
+      expect(container.textContent).toContain('AI Assistant');
+      expect(container.textContent).toContain('Kitchen');
+      expect(container.textContent).toContain('Lights (5 zones)');
+      expect(container.textContent).not.toContain('Smart Device Timer');
 
       // Giữ nguyên người phụ trách không dịch
       expect(container.textContent).toContain('Thành');
-      expect(container.textContent).toContain('Lộc');
-      expect(container.textContent).toContain('Minh');
-      expect(container.textContent).toContain('Nhật Anh');
       expect(container.textContent).toContain('Quỳnh');
 
       // Giữ nguyên Device ID không dịch
       expect(container.textContent).toContain('smart-door-lock');
-      expect(container.textContent).toContain('smart-speaker');
-      expect(container.textContent).toContain('window-sensor');
-      expect(container.textContent).toContain('smart-plug');
+      expect(container.textContent).toContain('ai-nha');
       expect(container.textContent).toContain('environment-sensor');
+      expect(container.textContent).toContain('lights');
     });
 
     it('Overview có tiêu đề rút gọn "Tổng quan" ở VI và "Overview" ở EN, thẻ rỗng súc tích', async () => {
@@ -892,7 +888,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       expect(container.querySelector('.topbar-system-name').textContent).toBe('Smart Door Lock');
     });
 
-    it('Sidebar hiển thị đủ 5 thiết bị bằng tiếng Việt ở VI và tiếng Anh ở EN, không dịch người phụ trách', async () => {
+    it('Sidebar hiển thị đủ 6 thiết bị bằng tiếng Việt ở VI và tiếng Anh ở EN, không dịch người phụ trách', async () => {
       await act(async () => {
         root.render(
           <LanguageProvider>
@@ -908,11 +904,16 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       });
 
       const sidebar = container.querySelector('#app-sidebar');
+      // 6 mục: thùng rác, khóa cửa, cửa sổ, trợ lý AI (+ loa), nhà bếp (+ quạt), đèn; không còn hẹn giờ
+      expect(sidebar.textContent).toContain('Thùng rác thông minh');
       expect(sidebar.textContent).toContain('Khóa cửa thông minh');
-      expect(sidebar.textContent).toContain('Loa thông minh');
-      expect(sidebar.textContent).toContain('Cảm biến cửa sổ');
-      expect(sidebar.textContent).toContain('Hẹn giờ thiết bị thông minh');
-      expect(sidebar.textContent).toContain('Cảm biến môi trường');
+      expect(sidebar.textContent).toContain('Trợ lý AI');
+      expect(sidebar.textContent).toContain('Nhà bếp');
+      expect(sidebar.textContent).toContain('Đèn 5 khu vực');
+      expect(sidebar.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
+      expect(sidebar.textContent).toContain('Cửa sổ thông minh');
+      expect(sidebar.textContent).not.toContain('Loa thông minh');
+      expect(sidebar.querySelectorAll('.nav-link .nav-dev-name')).toHaveLength(6);
 
       // Đổi sang EN
       const enBtn = container.querySelectorAll('.lang-toggle-btn')[1];
@@ -921,16 +922,13 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       });
 
       expect(sidebar.textContent).toContain('Smart Door Lock');
-      expect(sidebar.textContent).toContain('Smart Speaker');
-      expect(sidebar.textContent).toContain('Window Sensor');
-      expect(sidebar.textContent).toContain('Smart Device Timer');
-      expect(sidebar.textContent).toContain('Environment Sensor');
+      expect(sidebar.textContent).toContain('AI Assistant');
+      expect(sidebar.textContent).toContain('Kitchen');
+      expect(sidebar.textContent).toContain('Lights (5 zones)');
+      expect(sidebar.textContent).not.toContain('Smart Device Timer');
 
       // Người phụ trách vẫn giữ nguyên
       expect(sidebar.textContent).toContain('Thành');
-      expect(sidebar.textContent).toContain('Lộc');
-      expect(sidebar.textContent).toContain('Minh');
-      expect(sidebar.textContent).toContain('Nhật Anh');
       expect(sidebar.textContent).toContain('Quỳnh');
     });
   });

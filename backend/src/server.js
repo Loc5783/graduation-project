@@ -7,6 +7,9 @@ import { createEnvironmentSensorBridge } from '../modules/environment-sensor/bri
 import { startPrivacyRetention } from './services/privacyRetention.js';
 import { createDeviceObserver } from './services/deviceObservationService.js';
 import { startPushWorker } from './services/pushNotificationService.js';
+import { startEmbeddedBroker } from './iot/embeddedBroker.js';
+import { createDeviceHub } from './iot/deviceHub.js';
+import { setLiveDeviceSource } from './adapters/iotGatewayAdapter.js';
 
 export async function startServer({ envLoaded = false } = {}) {
   if (!envLoaded) {
@@ -17,6 +20,8 @@ export async function startServer({ envLoaded = false } = {}) {
   const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/smart_home_privacy';
 
   let envBridge;
+  let mqttBroker;
+  let deviceHub;
   let stopPrivacyRetention;
   let stopDeviceObserver;
   let stopPushWorker;
@@ -25,7 +30,18 @@ export async function startServer({ envLoaded = false } = {}) {
   try {
     await connectDB(MONGODB_URI);
     isDbConnected = true;
-    const app = await createApp();
+
+    // IOT_SOURCE=gateway: giữ cách cũ (đọc gateway Python qua IOT_GATEWAY_URL).
+    // Mặc định "hub": backend tự nghe MQTT, không cần gateway Python.
+    const useHub = (process.env.IOT_SOURCE || 'hub').toLowerCase() !== 'gateway';
+    if (useHub) {
+      mqttBroker = await startEmbeddedBroker();
+      deviceHub = createDeviceHub();
+      deviceHub.start();
+      setLiveDeviceSource(deviceHub);
+    }
+
+    const app = await createApp({ liveDeviceOptions: { deviceHub } });
     stopPrivacyRetention = startPrivacyRetention();
     stopDeviceObserver = createDeviceObserver().start();
     stopPushWorker = startPushWorker();
@@ -44,6 +60,9 @@ export async function startServer({ envLoaded = false } = {}) {
       shuttingDown = true;
       console.log(`\n[Server] Nhận tín hiệu ${signal}. Đang đóng các kết nối...`);
       await envBridge?.close();
+      setLiveDeviceSource(null);
+      await deviceHub?.close();
+      await mqttBroker?.close();
       stopPrivacyRetention?.();
       stopDeviceObserver?.();
       stopPushWorker?.();
@@ -64,6 +83,9 @@ export async function startServer({ envLoaded = false } = {}) {
   } catch (error) {
     console.error(`[Server Error] Lỗi nghiêm trọng khi khởi động máy chủ: ${error.message}`);
     await envBridge?.close();
+    setLiveDeviceSource(null);
+    await deviceHub?.close();
+    await mqttBroker?.close();
     stopPrivacyRetention?.();
     stopDeviceObserver?.();
     stopPushWorker?.();
