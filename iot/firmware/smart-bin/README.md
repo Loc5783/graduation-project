@@ -39,13 +39,13 @@ directly between a GPIO and GND.
 Mount HC-SR04 at the top inside the bin, pointing straight down. In
 `src/main.cpp`, change these values to match the real bin:
 
-- `EMPTY_DISTANCE_CM`: sensor-to-bottom distance with an empty bin (default 30 cm)
+- `EMPTY_DISTANCE_CM`: sensor-to-bottom distance with an empty bin (default 17.5 cm: measured empty depth ~16.5 cm + 1 cm margin)
 - `FULL_DISTANCE_CM`: sensor-to-trash distance considered full (default 5 cm)
 
 ## Behaviour
 
-- 0-39%: green LED, TFT shows LOW.
-- 40-79%: yellow LED, TFT shows MEDIUM.
+- 0-49%: green LED, TFT shows LOW.
+- 50-79%: yellow LED, TFT shows MEDIUM.
 - 80-100%: red LED, TFT shows FULL, and servo rotates from 10 to 90 degrees.
 - The servo returns to 10 degrees after the level falls to 75% or less.
 - TFT shows trash percentage, status, and a fill bar.

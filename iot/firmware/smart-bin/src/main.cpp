@@ -37,9 +37,9 @@ constexpr uint32_t ECHO_TIMEOUT_US = 30000;
 // Calibrate these two values after mounting the sensor inside the bin.
 // EMPTY_DISTANCE_CM: distance from sensor to the bottom when the bin is empty.
 // FULL_DISTANCE_CM: distance from sensor to the chosen maximum trash level.
-constexpr float EMPTY_DISTANCE_CM = 30.0F;
+constexpr float EMPTY_DISTANCE_CM = 17.5F;   // thung rong do duoc ~16.5 cm (+1 cm du phong)
 constexpr float FULL_DISTANCE_CM = 5.0F;
-constexpr float LOW_LIMIT_PERCENT = 40.0F;
+constexpr float LOW_LIMIT_PERCENT = 50.0F;   // duoi 50%: den xanh
 constexpr float FULL_LIMIT_PERCENT = 80.0F;
 constexpr float FULL_RESET_PERCENT = 75.0F;
 
