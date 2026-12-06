@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SETTINGS_MENU_ITEMS } from './settingsData';
 import { settingsStyles as styles } from './settingsStyles';
@@ -7,10 +7,7 @@ import { settingsStyles as styles } from './settingsStyles';
 export default function SettingsMenuView({
   colors,
   fontScale,
-  serverDiscovery,
-  isTestingUrl,
   onOpenSection,
-  onTestConnection,
   onLogout
 }) {
   return (
@@ -38,32 +35,6 @@ export default function SettingsMenuView({
             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         ))}
-      </View>
-
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.text, fontSize: 16 * fontScale }]}>
-          Kết nối máy chủ tự động
-        </Text>
-        <Text style={[styles.cardDesc, { color: colors.textSecondary, fontSize: 13 * fontScale }]}>
-          {serverDiscovery?.status === 'connected'
-            ? 'Đã kết nối. App tự ưu tiên USB, sau đó tìm máy chủ trong mạng Wi-Fi.'
-            : 'App tự tìm máy chủ qua USB hoặc Wi-Fi; bạn không cần nhập địa chỉ IP.'}
-        </Text>
-        <View style={styles.urlBtnRow}>
-          <TouchableOpacity
-            style={[styles.urlBtn, { flex: 1, backgroundColor: colors.primary }]}
-            onPress={onTestConnection}
-            disabled={isTestingUrl}
-            accessibilityLabel="Kiểm tra kết nối máy chủ"
-            accessibilityRole="button"
-          >
-            {isTestingUrl ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <Text style={styles.urlBtnText}>Kiểm tra kết nối</Text>
-            )}
-          </TouchableOpacity>
-        </View>
       </View>
 
       <TouchableOpacity

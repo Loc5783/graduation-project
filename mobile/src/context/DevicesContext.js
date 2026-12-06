@@ -32,9 +32,16 @@ export function DevicesProvider({ children }) {
       const res = await getMyDevicesApi();
       if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
       if (res.success && Array.isArray(res.data?.devices)) {
+        const rawDevices = res.data.devices.filter((d) => d.id !== 'smart-plug');
+        const ids = new Set(rawDevices.map((d) => d.id));
+        const normalizedDevices = rawDevices.filter((d) => {
+          if (d.id === 'fan' && ids.has('environment-sensor')) return false;
+          if (d.id === 'smart-speaker' && ids.has('ai-nha')) return false;
+          return true;
+        });
         setStore((prev) => ({
           ownerKey: activeKey,
-          devices: res.data.devices,
+          devices: normalizedDevices,
           liveData: prev.ownerKey === activeKey ? prev.liveData : {}
         }));
       }
@@ -57,6 +64,7 @@ export function DevicesProvider({ children }) {
           map[d.id] = {
             brokerConnected: d.brokerConnected,
             fresh: d.fresh,
+            sampleAt: d.sampleAt ?? null,
             telemetryAgeSeconds: d.telemetryAgeSeconds ?? d.ageSeconds,
             ageSeconds: d.ageSeconds,
             homeCheckSource: d.homeCheckSource,
@@ -110,7 +118,7 @@ export function DevicesProvider({ children }) {
     }
     initLoad();
 
-    const liveInterval = setInterval(refreshLiveData, 3000);
+    const liveInterval = setInterval(refreshLiveData, 1500);
     const devInterval = setInterval(refreshDevices, 5000);
     return () => {
       isMounted = false;

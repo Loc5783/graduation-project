@@ -77,6 +77,9 @@ export function AuthProvider({ children }) {
       authSeqRef.current += 1;
       if (isMountedRef.current) {
         setCurrentUser(null);
+        // Tăng authSeqRef khiến init/login đang chạy bỏ qua setIsLoading(false);
+        // không tắt ở đây thì máy mới cài (chưa có phiên, /api/auth/me trả 401) kẹt mãi ở màn hình khởi động.
+        setIsLoading(false);
       }
     });
 

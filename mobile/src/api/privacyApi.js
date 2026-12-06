@@ -23,6 +23,7 @@ export async function previewPrivacyDataApi({ groups, days = 30, startDate, endD
 export async function exportPrivacyDataApi({ groups, days = 30, startDate, endDate, deviceIds, format = 'csv' } = {}) {
   return await apiRequest('/api/privacy-data/export', {
     method: 'POST',
+    timeoutMs: 30000,
     body: JSON.stringify({
       groups,
       days,

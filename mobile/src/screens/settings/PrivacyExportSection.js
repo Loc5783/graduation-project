@@ -4,6 +4,51 @@ import { Ionicons } from '@expo/vector-icons';
 import { DATA_GROUPS } from './settingsData';
 import { settingsStyles as styles } from './settingsStyles';
 
+const GROUP_LABELS = {
+  profile: 'Hồ sơ tài khoản',
+  devices: 'Thiết bị thông minh',
+  telemetry: 'Dữ liệu đo cảm biến',
+  alerts: 'Lịch sử cảnh báo',
+  security: 'Nhật ký bảo mật',
+  sharing: 'Quyền chia sẻ'
+};
+
+const FIELD_LABELS = {
+  name: 'Tên',
+  email: 'Email',
+  role: 'Vai trò',
+  createdAt: 'Ngày tạo',
+  retentionDays: 'Lưu giữ (ngày)',
+  id: 'Mã loại',
+  code: 'Mã phần cứng',
+  collectionEnabled: 'Thu thập dữ liệu',
+  claimedAt: 'Ngày ghép nối',
+  deviceId: 'Thiết bị',
+  severity: 'Mức độ',
+  title: 'Tiêu đề',
+  message: 'Nội dung',
+  observedAt: 'Thời gian đo',
+  event: 'Sự kiện',
+  action: 'Hành động'
+};
+
+function formatPreviewEntry(item) {
+  if (!item || typeof item !== 'object') return String(item ?? '--');
+  return Object.entries(item)
+    .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object')
+    .slice(0, 6)
+    .map(([k, v]) => {
+      const label = FIELD_LABELS[k] || k;
+      let val = v;
+      if (typeof v === 'boolean') val = v ? 'Có' : 'Không';
+      else if (k.endsWith('At') && !Number.isNaN(new Date(v).getTime())) {
+        val = new Date(v).toLocaleString('vi-VN');
+      }
+      return `${label}: ${val}`;
+    })
+    .join('\n');
+}
+
 export default function PrivacyExportSection({
   colors,
   fontScale,
@@ -179,7 +224,7 @@ export default function PrivacyExportSection({
               <>
                 <Ionicons name="download-outline" size={18} color="#ffffff" />
                 <Text style={[styles.exportBtnText, { fontSize: 13 * fontScale }]}>
-                  Xuất tệp {exportFormat.toUpperCase()}
+                  {exportFormat === 'pdf_data' ? 'Xuất PDF (A4)' : `Xuất tệp ${exportFormat.toUpperCase()}`}
                 </Text>
               </>
             )}
@@ -242,11 +287,11 @@ export default function PrivacyExportSection({
               {previewData?.samples && Object.entries(previewData.samples).map(([grp, items]) => (
                 <View key={grp} style={{ marginBottom: 12 }}>
                   <Text style={{ fontWeight: '700', color: colors.primary, fontSize: 13 * fontScale, marginBottom: 4 }}>
-                    Nhóm: {grp.toUpperCase()} ({items?.length || 0} mẫu)
+                    {GROUP_LABELS[grp] || grp.toUpperCase()} ({items?.length || 0} mẫu)
                   </Text>
                   {Array.isArray(items) && items.map((it, idx) => (
                     <Text key={idx} style={[styles.sampleCodeLine, { backgroundColor: isDark ? '#334155' : '#f1f5f9', color: colors.text }]}>
-                      {JSON.stringify(it, null, 1)}
+                      {formatPreviewEntry(it)}
                     </Text>
                   ))}
                 </View>

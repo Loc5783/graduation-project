@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, BackHandler, Platform, ToastAndroid } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useAlerts } from '../context/AlertContext';
 import { useTheme } from '../context/ThemeContext';
@@ -31,6 +31,7 @@ export default function AppNavigator() {
 
   const prevAuthRef = useRef(isAuthenticated);
   const prevUserIdRef = useRef(currentUserId);
+  const lastBackPressRef = useRef(0);
 
   const navigateFromNotification = useCallback((targetScreen, data = {}) => {
     setSelectedDevice(null);
@@ -61,6 +62,40 @@ export default function AppNavigator() {
       setVerificationEmail(transition.nextVerificationEmail);
     }
   }, [isAuthenticated, currentUserId]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isAuthenticated) {
+        if (currentScreen === 'register') {
+          setVerificationEmail('');
+          setCurrentScreen('dashboard');
+          return true;
+        }
+      } else {
+        if (currentScreen === 'device-detail') {
+          setSelectedDevice(null);
+          setCurrentScreen('dashboard');
+          return true;
+        }
+        if (currentScreen !== 'dashboard') {
+          setCurrentScreen('dashboard');
+          return true;
+        }
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        return false;
+      }
+      lastBackPressRef.current = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Nhấn lần nữa để thoát ứng dụng', ToastAndroid.SHORT);
+      }
+      return true;
+    });
+
+    return () => sub.remove();
+  }, [isAuthenticated, currentScreen]);
 
   if (isLoading) {
     return (

@@ -6,6 +6,8 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  Platform,
+  StatusBar,
   Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -200,7 +202,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: (Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 0) + 12,
+    paddingBottom: 14,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9'

@@ -12,7 +12,7 @@ export function deriveSafetySummary({
   activeAlerts = [],
   liveData = {}
 } = {}) {
-  const devList = Array.isArray(devices) ? devices : [];
+  const devList = (Array.isArray(devices) ? devices : []).filter((d) => (d.deviceId || d.id) !== 'smart-plug');
   const alertsList = Array.isArray(activeAlerts) ? activeAlerts : [];
 
   const criticalAlerts = alertsList.filter(a => a.severity === 'CRITICAL');
@@ -149,7 +149,7 @@ export function deriveSafetySummary({
  * Chỉ trả về thông tin cho các phân hệ mà người dùng THỰC SỰ có thiết bị
  */
 export function evaluateMonitoredAreas({ devices = [], liveData = {}, hubConnected = false } = {}) {
-  const devList = Array.isArray(devices) ? devices : [];
+  const devList = (Array.isArray(devices) ? devices : []).filter((d) => (d.deviceId || d.id) !== 'smart-plug');
   const ownedOrSharedIds = new Set(devList.map(d => d.deviceId || d.id));
 
   const areas = [];
@@ -192,7 +192,7 @@ export function evaluateMonitoredAreas({ devices = [], liveData = {}, hubConnect
 
     areas.push({
       key: 'gas',
-      name: 'Khí gas nhà bếp',
+      name: 'Bếp thông minh',
       icon: 'flame',
       statusText,
       statusColor,
@@ -288,45 +288,7 @@ export function evaluateMonitoredAreas({ devices = [], liveData = {}, hubConnect
     });
   }
 
-  // 4. An toàn lưới điện (Smart Plug)
-  if (ownedOrSharedIds.has('smart-plug')) {
-    const live = liveData['smart-plug'];
-    const isFresh = Boolean(live?.fresh);
-    const data = live?.data || {};
-
-    let statusText = 'Bình thường';
-    let statusColor = '#10b981';
-    let isAlarm = false;
-    let isWarning = false;
-    let isOffline = false;
-
-    if (!hubConnected) {
-      statusText = 'Mất kết nối';
-      statusColor = '#94a3b8';
-      isOffline = true;
-    } else if (!isFresh) {
-      statusText = live?.data ? 'Dữ liệu cũ' : 'Chưa có dữ liệu';
-      statusColor = '#f59e0b';
-      isOffline = true;
-    } else if (data.isOverloaded || data.overload) {
-      statusText = 'Quá tải điện!';
-      statusColor = '#ef4444';
-      isAlarm = true;
-    }
-
-    areas.push({
-      key: 'plug',
-      name: 'An toàn lưới điện',
-      icon: 'flash',
-      statusText,
-      statusColor,
-      isAlarm,
-      isWarning,
-      isOffline
-    });
-  }
-
-  // 5. Thùng rác thông minh (Smart Bin)
+  // 4. Thùng rác thông minh (Smart Bin)
   if (ownedOrSharedIds.has('smart-bin')) {
     const live = liveData['smart-bin'];
     const isFresh = Boolean(live?.fresh);
@@ -346,7 +308,7 @@ export function evaluateMonitoredAreas({ devices = [], liveData = {}, hubConnect
       statusText = live?.data ? 'Dữ liệu cũ' : 'Chưa có dữ liệu';
       statusColor = '#f59e0b';
       isOffline = true;
-    } else if (typeof data.fillPercent === 'number' && data.fillPercent >= 90) {
+    } else if (typeof data.fillPercent === 'number' && data.fillPercent >= 85) {
       statusText = 'Đã đầy rác';
       statusColor = '#f59e0b';
       isWarning = true;

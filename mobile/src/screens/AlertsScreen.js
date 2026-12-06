@@ -6,8 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
-  Vibration,
   Platform,
+  StatusBar,
   Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,7 @@ export default function AlertsScreen({ onBack }) {
     isVibrationEnabled,
     setIsVibrationEnabled,
     dismissAlert,
+    triggerTestAlarm,
     refreshAlerts
   } = useAlerts();
 
@@ -51,10 +52,11 @@ export default function AlertsScreen({ onBack }) {
   }, [devices, liveData, isLiveConnected]);
 
   const testVibration = () => {
-    if (Platform.OS !== 'web') {
-      Vibration.vibrate([0, 400, 150, 400, 150, 400]);
+    if (!isVibrationEnabled) {
+      Alert.alert('Rung đang tắt', 'Hãy bật công tắc "Rung báo động khẩn cấp" ở trên để thử nghiệm.');
+      return;
     }
-    Alert.alert('Thử nghiệm thành công', 'Điện thoại đã kích hoạt nhịp rung cảnh báo khẩn cấp!');
+    triggerTestAlarm();
   };
 
   const handleReconnect = async () => {
@@ -342,7 +344,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: (Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 0) + 12,
     paddingBottom: 14,
     borderBottomWidth: 1
   },

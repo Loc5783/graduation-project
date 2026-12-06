@@ -62,7 +62,6 @@ export async function setupAndroidNotificationChannels() {
     importance: ANDROID_IMPORTANCE_MAX,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: '#EF4444',
-    sound: 'default',
     enableVibrate: true,
     showBadge: true,
     lockscreenVisibility: ANDROID_VISIBILITY_PUBLIC
@@ -72,7 +71,6 @@ export async function setupAndroidNotificationChannels() {
   await Notifications.setNotificationChannelAsync('device-status', {
     name: 'Trạng thái thiết bị (Online / Offline)',
     importance: ANDROID_IMPORTANCE_HIGH,
-    sound: 'default',
     vibrationPattern: [0, 200],
     enableVibrate: true,
     showBadge: true
@@ -82,7 +80,6 @@ export async function setupAndroidNotificationChannels() {
   await Notifications.setNotificationChannelAsync('general', {
     name: 'Thông báo chung',
     importance: ANDROID_IMPORTANCE_DEFAULT,
-    sound: 'default',
     showBadge: true
   });
 }

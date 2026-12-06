@@ -1,9 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import { Vibration, Platform } from 'react-native';
 import { getLiveDevicesApi } from '../api/devicesApi';
 import { getNotificationsApi } from '../api/notificationsApi';
+import { getHouseModeApi } from '../api/humanCentricApi';
 import { useAuth } from './AuthContext';
 import { getEnvironmentStatus } from '../utils/environmentStatus';
+import { cancelAlarmVibration } from '../utils/alarmVibration';
+
+const DEVICE_LABELS = {
+  'environment-sensor': 'Bếp thông minh',
+  'smart-door-lock': 'Khóa cửa thông minh',
+  'window-sensor': 'Cửa sổ thông minh',
+  'smart-bin': 'Thùng rác thông minh'
+};
 
 const AlertContext = createContext(null);
 
@@ -22,17 +30,24 @@ export function AlertProvider({ children }) {
   const userKey = isAuthenticated ? (currentUser?.id || currentUser?._id || '__authenticated__') : null;
 
   const [alertState, setAlertState] = useState(EMPTY_ALERT_STATE);
+  const [testAlert, setTestAlert] = useState(null);
+  const [houseMode, setHouseMode] = useState('HOME');
   const [isVibrationEnabled, setIsVibrationEnabled] = useState(true);
 
   const prevCriticalAlertIdsRef = useRef(new Set());
+  const dismissedAlertIdsRef = useRef(new Set());
+  const houseModeRef = useRef('HOME');
   const pollingRef = useRef(null);
   const authGenRef = useRef(0);
   const userKeyRef = useRef(userKey);
 
-  const analyzeLiveTelemetry = useCallback((devicesList) => {
+  const analyzeLiveTelemetry = useCallback((devicesList, activeHouseMode = 'HOME') => {
     if (!Array.isArray(devicesList)) return { alerts: [], gasLevel: 'UNKNOWN' };
     const alerts = [];
     let gasLevel = 'UNKNOWN';
+    const isSleep = activeHouseMode === 'SLEEP';
+    const isAway = activeHouseMode === 'AWAY';
+    const isHome = activeHouseMode === 'HOME';
 
     for (const dev of devicesList) {
       const data = dev.data || {};
@@ -46,85 +61,107 @@ export function AlertProvider({ children }) {
             id: `gas-danger-${devId}`,
             type: 'gas',
             severity: 'CRITICAL',
-            title: '🚨 Cảm biến gas vượt ngưỡng nguy hiểm',
-            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Kiểm tra khu vực và cảm biến.`,
+            title: '🚨 Bếp thông minh: Khí gas vượt ngưỡng nguy hiểm!',
+            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Kiểm tra khu vực bếp ngay.`,
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
-        } else if (gasLevel === 'WARNING') {
+        } else if (gasLevel === 'WARNING' && !isSleep) {
           alerts.push({
             id: `gas-warning-${devId}`,
             type: 'gas',
             severity: 'WARNING',
-            title: '⚠️ Cảm biến gas vượt ngưỡng cảnh báo',
-            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Hãy kiểm tra khu vực.`,
+            title: '⚠️ Bếp thông minh: Khí gas vượt ngưỡng cảnh báo',
+            message: `Giá trị cảm biến: ${data.gasRaw ?? 'không rõ'} ADC thô. Hãy kiểm tra khu vực bếp.`,
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
         }
       }
 
       if (devId === 'smart-door-lock') {
-        if (data.forcedOpen || data.alarm) {
+        if (data.forcedOpen || data.tamper || data.vibration || data.alarm) {
+          const isVibration = Boolean(data.tamper || data.vibration) && !data.forcedOpen;
           alerts.push({
             id: `door-alarm-${devId}`,
             type: 'security',
             severity: 'CRITICAL',
-            title: '🚨 CẢNH BÁO AN NINH: PHÁT HIỆN CẠY CỬA!',
-            message: 'Khóa cửa thông minh phát hiện lực tác động bất thường hoặc bị cạy mở!',
+            title: isVibration
+              ? '🚨 CẢNH BÁO RUNG: KHÓA CỬA THÔNG MINH ĐANG RUNG MẠNH!'
+              : '🚨 CẢNH BÁO AN NINH: PHÁT HIỆN CẠY CỬA!',
+            message: isVibration
+              ? 'Khóa cửa thông minh phát hiện rung chấn mạnh hoặc tác động bất thường lên cửa!'
+              : 'Khóa cửa thông minh phát hiện lực tác động bất thường hoặc bị cạy mở!',
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
-        } else if (data.heldOpen) {
+        } else if (isAway && data.doorOpen) {
+          alerts.push({
+            id: `door-away-open-${devId}`,
+            type: 'security',
+            severity: 'CRITICAL',
+            title: '🚨 CHẾ ĐỘ ĐI VẮNG: PHÁT HIỆN CỬA CHÍNH MỞ!',
+            message: 'Nhà đang ở chế độ Đi vắng và cửa chính vừa được mở.',
+            deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
+            timestamp: new Date()
+          });
+        } else if (data.heldOpen && !isHome && !isSleep) {
           alerts.push({
             id: `door-held-${devId}`,
             type: 'security',
-            severity: 'WARNING',
+            severity: isAway ? 'CRITICAL' : 'WARNING',
             title: '⚠️ Cửa chính đang mở quá lâu',
             message: 'Cửa nhà đã mở liên tục vượt quá thời gian an toàn cho phép.',
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
         }
       }
 
       if (devId === 'window-sensor') {
-        if (data.alarm) {
+        if (data.alarm || data.tamper || data.vibration) {
+          const isVibration = Boolean(data.tamper || data.vibration);
           alerts.push({
             id: `window-alarm-${devId}`,
             type: 'security',
             severity: 'CRITICAL',
-            title: '🚨 BÁO ĐỘNG CỬA SỔ BỊ CẠY MỞ!',
+            title: isVibration
+              ? '🚨 CẢNH BÁO RUNG: CỬA SỔ THÔNG MINH ĐANG RUNG!'
+              : '🚨 BÁO ĐỘNG CỬA SỔ BỊ CẠY MỞ!',
             message: 'Cửa sổ thông minh phát hiện mở cửa hoặc rung chấn bất thường.',
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
-        }
-      }
-
-      if (devId === 'smart-plug') {
-        if (data.isOverloaded) {
+        } else if (isAway && (data.doorOpen || data.windowOpen)) {
           alerts.push({
-            id: `plug-overload-${devId}`,
-            type: 'power',
+            id: `window-away-open-${devId}`,
+            type: 'security',
             severity: 'CRITICAL',
-            title: '🔥 NGUY HIỂM: QUÁ TẢI ĐIỆN Ổ CẮM!',
-            message: 'Dòng điện vượt ngưỡng an toàn. Rơ-le đã tự động ngắt nguồn để chống cháy nổ.',
+            title: '🚨 CHẾ ĐỘ ĐI VẮNG: CỬA SỔ ĐANG MỞ!',
+            message: 'Nhà đang ở chế độ Đi vắng và cảm biến MC-38 phát hiện cửa sổ mở.',
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
         }
       }
 
       if (devId === 'smart-bin') {
-        if (typeof data.fillPercent === 'number' && data.fillPercent >= 90) {
+        if (typeof data.fillPercent === 'number' && data.fillPercent >= 85 && !isHome && !isSleep) {
           alerts.push({
             id: `bin-full-${devId}`,
             type: 'bin',
             severity: 'WARNING',
-            title: '🗑️ Thùng rác đã đầy (>90%)',
-            message: `Mức đầy hiện tại là ${data.fillPercent}%. Hãy thu gom rác để giữ vệ sinh.`,
+            title: '🗑️ Thùng rác đã đầy (>=85%)',
+            message: `Mức đầy hiện tại là ${Number(data.fillPercent.toFixed(2))}%. Hãy thu gom rác để giữ vệ sinh.`,
             deviceId: devId,
+            deviceName: DEVICE_LABELS[devId] || devId,
             timestamp: new Date()
           });
         }
@@ -140,27 +177,40 @@ export function AlertProvider({ children }) {
     const gen = authGenRef.current;
 
     try {
-      const liveRes = await getLiveDevicesApi();
+      const [liveRes, modeRes] = await Promise.all([
+        getLiveDevicesApi(),
+        getHouseModeApi().catch(() => null)
+      ]);
       if (gen !== authGenRef.current || userKeyRef.current !== activeKey) return;
 
+      if (modeRes?.success && modeRes?.data?.currentMode) {
+        houseModeRef.current = modeRes.data.currentMode;
+        setHouseMode(modeRes.data.currentMode);
+      }
+
       if (liveRes.success && Array.isArray(liveRes.data?.devices)) {
-        const { alerts: newAlerts, gasLevel } = analyzeLiveTelemetry(liveRes.data.devices);
+        const { alerts: newAlerts, gasLevel } = analyzeLiveTelemetry(liveRes.data.devices, houseModeRef.current);
+        const activeIds = new Set(newAlerts.map((a) => a.id));
+        for (const dismissedId of Array.from(dismissedAlertIdsRef.current)) {
+          if (!activeIds.has(dismissedId)) {
+            dismissedAlertIdsRef.current.delete(dismissedId);
+          }
+        }
+        const visibleAlerts = newAlerts.filter((a) => !dismissedAlertIdsRef.current.has(a.id));
+
         setAlertState((prev) => ({
           ...(prev.ownerKey === activeKey ? prev : EMPTY_ALERT_STATE),
           ownerKey: activeKey,
           isLiveConnected: true,
           latestGasLevel: gasLevel,
-          activeAlerts: newAlerts
+          activeAlerts: visibleAlerts
         }));
 
-        const criticalAlerts = newAlerts.filter((a) => a.severity === 'CRITICAL');
+        const criticalAlerts = visibleAlerts.filter((a) => a.severity === 'CRITICAL');
         if (criticalAlerts.length > 0 && isVibrationEnabled) {
           const newCriticalKey = criticalAlerts.map((a) => a.type).join('-');
           if (!prevCriticalAlertIdsRef.current.has(newCriticalKey)) {
             prevCriticalAlertIdsRef.current.add(newCriticalKey);
-            if (Platform.OS !== 'web') {
-              Vibration.vibrate([0, 500, 200, 500]);
-            }
           }
         } else if (criticalAlerts.length === 0) {
           prevCriticalAlertIdsRef.current.clear();
@@ -208,7 +258,9 @@ export function AlertProvider({ children }) {
     authGenRef.current += 1;
     userKeyRef.current = userKey;
     const criticalIds = prevCriticalAlertIdsRef.current;
+    const dismissedIds = dismissedAlertIdsRef.current;
     criticalIds.clear();
+    dismissedIds.clear();
 
     if (!userKey) {
       return () => {
@@ -236,11 +288,33 @@ export function AlertProvider({ children }) {
         pollingRef.current = null;
       }
       criticalIds.clear();
+      dismissedIds.clear();
+      setTestAlert(null);
       setAlertState(EMPTY_ALERT_STATE);
     };
   }, [userKey, pollAlerts]);
 
+  const triggerTestAlarm = useCallback(() => {
+    setTestAlert({
+      id: `test-alarm-${Date.now()}`,
+      type: 'security',
+      severity: 'CRITICAL',
+      isTest: true,
+      title: '🚨 THỬ NGHIỆM: KHÓA CỬA THÔNG MINH ĐANG RUNG!',
+      message: 'Chế độ thử nghiệm cảnh báo khẩn cấp đang chạy. Máy sẽ rung liên tục cho đến khi bạn bấm tắt.',
+      deviceId: 'smart-door-lock',
+      deviceName: 'Khóa cửa thông minh (Thử nghiệm)',
+      timestamp: new Date()
+    });
+  }, []);
+
   const dismissAlert = (alertId) => {
+    cancelAlarmVibration();
+    if (testAlert && testAlert.id === alertId) {
+      setTestAlert(null);
+      return;
+    }
+    dismissedAlertIdsRef.current.add(alertId);
     setAlertState((prev) => ({
       ...prev,
       activeAlerts: prev.activeAlerts.filter((a) => a.id !== alertId)
@@ -248,7 +322,8 @@ export function AlertProvider({ children }) {
   };
 
   const isScopedToCurrentUser = Boolean(userKey && alertState.ownerKey === userKey);
-  const activeAlerts = isScopedToCurrentUser ? alertState.activeAlerts : [];
+  const scopedActiveAlerts = isScopedToCurrentUser ? alertState.activeAlerts : [];
+  const activeAlerts = testAlert ? [testAlert, ...scopedActiveAlerts] : scopedActiveAlerts;
   const criticalCount = activeAlerts.filter((a) => a.severity === 'CRITICAL').length;
   const warningCount = activeAlerts.filter((a) => a.severity === 'WARNING').length;
 
@@ -292,9 +367,11 @@ export function AlertProvider({ children }) {
         notificationsError: isScopedToCurrentUser ? alertState.notificationsError : null,
         refreshNotifications,
         isLiveConnected: isScopedToCurrentUser ? alertState.isLiveConnected : false,
+        houseMode,
         isVibrationEnabled,
         setIsVibrationEnabled,
         dismissAlert,
+        triggerTestAlarm,
         refreshAlerts: pollAlerts
       }}
     >

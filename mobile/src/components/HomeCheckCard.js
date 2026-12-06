@@ -7,7 +7,7 @@ import { evaluateHomeCheck, HOME_CHECK_DEVICES } from '../utils/homeCheck';
 const NAMES = {
   'window-sensor': 'Cửa sổ',
   'smart-door-lock': 'Cửa chính',
-  'environment-sensor': 'Môi trường'
+  'environment-sensor': 'Bếp thông minh'
 };
 const ICONS = {
   'window-sensor': 'browsers-outline',

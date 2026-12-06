@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
 import { getEnvironmentStatus } from '../utils/environmentStatus';
+import { formatMeasurement } from '../utils/formatMeasurement';
 
 const DEVICE_CONFIG = {
   'smart-bin': {
@@ -13,19 +14,13 @@ const DEVICE_CONFIG = {
   },
   'smart-door-lock': {
     name: 'Khóa cửa thông minh',
-    iconName: 'lock',
+    iconName: 'lock-closed-outline',
     iconFamily: 'Ionicons',
     color: '#2563eb'
   },
-  'smart-plug': {
-    name: 'Ổ cắm thông minh',
-    iconName: 'power-plug-outline',
-    iconFamily: 'MaterialCommunityIcons',
-    color: '#d97706'
-  },
   'environment-sensor': {
-    name: 'Cảm biến môi trường',
-    iconName: 'leaf-outline',
+    name: 'Bếp thông minh',
+    iconName: 'flame-outline',
     iconFamily: 'Ionicons',
     color: '#10b981'
   },
@@ -36,10 +31,10 @@ const DEVICE_CONFIG = {
     color: '#8b5cf6'
   },
   'smart-speaker': {
-    name: 'Loa thông minh',
-    iconName: 'volume-high-outline',
+    name: 'Trợ lí AI Jack',
+    iconName: 'mic-outline',
     iconFamily: 'Ionicons',
-    color: '#0284c7'
+    color: '#7c3aed'
   },
   lights: {
     name: 'Đèn 5 khu vực',
@@ -48,13 +43,13 @@ const DEVICE_CONFIG = {
     color: '#f59e0b'
   },
   fan: {
-    name: 'Quạt bếp',
+    name: 'Bếp thông minh',
     iconName: 'fan',
     iconFamily: 'MaterialCommunityIcons',
     color: '#0ea5e9'
   },
   'ai-nha': {
-    name: 'Trợ lý Jack',
+    name: 'Trợ lí AI Jack',
     iconName: 'mic-outline',
     iconFamily: 'Ionicons',
     color: '#7c3aed'
@@ -62,8 +57,7 @@ const DEVICE_CONFIG = {
 };
 
 export default function DeviceCard({ device, onPress }) {
-  const { liveData, togglePlug, resetPlugOverload } = useDevices();
-  const [plugLoading, setPlugLoading] = React.useState(false);
+  const { liveData } = useDevices();
 
   const config = DEVICE_CONFIG[device.id] || {
     name: device.id,
@@ -76,104 +70,48 @@ export default function DeviceCard({ device, onPress }) {
   const live = liveData[device.id];
   const isOnline = Boolean(live?.brokerConnected && live?.fresh);
   const data = live?.data || {};
-
-  const handleTogglePlug = async (val) => {
-    if (!isOwner) return;
-    setPlugLoading(true);
-    try {
-      await togglePlug(val ? 'ON' : 'OFF');
-    } finally {
-      setPlugLoading(false);
-    }
-  };
-
-  const handleResetOverload = async () => {
-    if (!isOwner) return;
-    setPlugLoading(true);
-    try {
-      await resetPlugOverload();
-    } finally {
-      setPlugLoading(false);
-    }
-  };
+  const hasData = Boolean(live?.hasData && Object.keys(data).length > 0);
+  const fanLive = device.id === 'environment-sensor' ? liveData.fan : null;
+  const fanData = fanLive?.data || {};
+  const hasFanData = Boolean(fanLive?.hasData && Object.keys(fanData).length > 0);
+  const speakerLive = device.id === 'ai-nha' ? liveData['smart-speaker'] : null;
+  const speakerData = speakerLive?.data || {};
+  const hasAnyData = hasData || hasFanData || Boolean(speakerLive?.hasData && Object.keys(speakerData).length > 0);
 
   // Render thông số viễn trắc tùy theo loại thiết bị
   const renderTelemetry = () => {
     switch (device.id) {
       case 'environment-sensor': {
-        const gasStatus = getEnvironmentStatus(live);
+        const gasStatus = hasData
+          ? getEnvironmentStatus({ ...live, fresh: true, brokerConnected: true })
+          : { code: 'UNKNOWN', text: '--', color: '#64748b' };
+        const fanText = !hasFanData || fanData.on == null
+          ? '--'
+          : `${fanData.on ? 'Đang chạy' : 'Đang tắt'} (${fanData.mode === 'on' ? 'Bật tay' : fanData.mode === 'off' ? 'Tắt tay' : 'Tự động'})`;
 
         return (
           <View style={styles.telemetryGrid}>
             <View style={styles.telemetryItem}>
               <Text style={styles.metricLabel}>Khí gas:</Text>
-              <View style={[styles.gasBadge, { backgroundColor: gasStatus.color }]}>
-                <Text style={styles.gasBadgeText}>{gasStatus.text}</Text>
-              </View>
+              {hasData ? (
+                <View style={[styles.gasBadge, { backgroundColor: gasStatus.color }]}>
+                  <Text style={styles.gasBadgeText}>{gasStatus.text}</Text>
+                </View>
+              ) : (
+                <Text style={styles.metricValue}>--</Text>
+              )}
             </View>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Nhiệt độ:</Text>
-              <Text style={styles.metricValue}>{isOnline && data.temperature != null ? `${data.temperature}°C` : '--'}</Text>
+              <Text style={styles.metricValue}>{hasData && data.temperature != null ? `${formatMeasurement(data.temperature)}°C` : '--'}</Text>
             </View>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Độ ẩm:</Text>
-              <Text style={styles.metricValue}>{isOnline && data.humidity != null ? `${data.humidity}%` : '--'}</Text>
+              <Text style={styles.metricValue}>{hasData && data.humidity != null ? `${formatMeasurement(data.humidity)}%` : '--'}</Text>
             </View>
-          </View>
-        );
-      }
-
-      case 'smart-plug': {
-        const isOn = data.relayState === 'ON';
-        const isOverloaded = Boolean(data.isOverloaded);
-
-        return (
-          <View style={styles.telemetryContainer}>
-            {isOverloaded ? (
-              <View style={styles.overloadBox}>
-                <Text style={styles.overloadText}>⚠️ ĐÃ NGẮT DO QUÁ TẢI</Text>
-                {isOwner && (
-                  <TouchableOpacity
-                    style={styles.resetBtn}
-                    onPress={handleResetOverload}
-                    disabled={plugLoading}
-                  >
-                    <Text style={styles.resetBtnText}>Mở lại nguồn an toàn</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ) : (
-              <View style={styles.plugControlRow}>
-                <View>
-                  <Text style={styles.metricLabel}>Nguồn điện</Text>
-                  <Text style={[styles.relayStatus, { color: isOn ? '#059669' : '#6b7280' }]}>
-                    {isOn ? 'Đang BẬT' : 'Đang TẮT'}
-                  </Text>
-                </View>
-                {isOwner ? (
-                  plugLoading ? (
-                    <ActivityIndicator size="small" color="#059669" />
-                  ) : (
-                    <Switch
-                      value={isOn}
-                      onValueChange={handleTogglePlug}
-                      trackColor={{ false: '#d1d5db', true: '#a7f3d0' }}
-                      thumbColor={isOn ? '#059669' : '#f3f4f6'}
-                    />
-                  )
-                ) : (
-                  <Text style={styles.readOnlyHint}>Chỉ xem</Text>
-                )}
-              </View>
-            )}
-
-            <View style={styles.plugMetrics}>
-              <Text style={styles.metricMini}>
-                Công suất: {data.powerWatt != null ? `${data.powerWatt} W` : '--'}
-              </Text>
-              <Text style={styles.metricMini}>
-                Điện áp: {data.voltage != null ? `${data.voltage} V` : '--'}
-              </Text>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Quạt bếp:</Text>
+              <Text style={[styles.metricValue, hasFanData && fanData.on ? { color: '#0284c7' } : null]}>{fanText}</Text>
             </View>
           </View>
         );
@@ -182,7 +120,7 @@ export default function DeviceCard({ device, onPress }) {
       case 'smart-door-lock': {
         const isLocked = Boolean(data.locked);
         const isOpen = Boolean(data.doorOpen);
-        const isForced = Boolean(data.forcedOpen || data.alarm);
+        const isForced = hasData && Boolean(data.forcedOpen || data.alarm);
 
         return (
           <View style={styles.telemetryGrid}>
@@ -193,28 +131,31 @@ export default function DeviceCard({ device, onPress }) {
             )}
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Chốt khóa:</Text>
-              <Text style={[styles.metricValue, { color: isLocked ? '#059669' : '#dc2626' }]}>
-                {isLocked ? 'Đã khóa an toàn' : 'Đang mở chốt'}
+              <Text style={[styles.metricValue, hasData ? { color: isLocked ? '#059669' : '#dc2626' } : null]}>
+                {!hasData || data.locked == null ? '--' : isLocked ? 'Đã khóa an toàn' : 'Đang mở chốt'}
               </Text>
             </View>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Cánh cửa:</Text>
-              <Text style={styles.metricValue}>{isOpen ? 'Đang MỞ' : 'Đang ĐÓNG'}</Text>
+              <Text style={styles.metricValue}>
+                {!hasData || data.doorOpen == null ? '--' : isOpen ? 'Đang MỞ' : 'Đang ĐÓNG'}
+              </Text>
             </View>
           </View>
         );
       }
 
       case 'smart-bin': {
-        const fill = data.fillPercent ?? 0;
-        const isFull = data.full === true || fill >= 80;   // giong firmware: tu 80% la day
+        const hasFill = hasData && typeof data.fillPercent === 'number';
+        const fill = hasFill ? data.fillPercent : 0;
+        const isFull = hasData && (Number.isFinite(data.fillPercent) ? data.fillPercent >= 85 : (data.full === true || data.level === 'full'));
 
         return (
           <View style={styles.telemetryContainer}>
             <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Mức đầy rác:</Text>
               <Text style={[styles.metricValue, { color: isFull ? '#dc2626' : '#1f2937' }]}>
-                {fill}% {isFull ? '(Đầy)' : ''}
+                {hasFill ? `${formatMeasurement(fill)}% ${isFull ? '(Đầy)' : ''}` : '--'}
               </Text>
             </View>
             <View style={styles.progressBarBg}>
@@ -222,7 +163,7 @@ export default function DeviceCard({ device, onPress }) {
                 style={[
                   styles.progressBarFill,
                   {
-                    width: `${Math.min(100, Math.max(0, fill))}%`,
+                    width: hasFill ? `${Math.min(100, Math.max(0, fill))}%` : '0%',
                     backgroundColor: isFull ? '#ef4444' : fill > 60 ? '#f59e0b' : '#10b981'
                   }
                 ]}
@@ -230,10 +171,10 @@ export default function DeviceCard({ device, onPress }) {
             </View>
             <View style={styles.binDetails}>
               <Text style={styles.metricMini}>
-                {isFull ? 'Đầy: cần đổ rác' : fill >= 50 ? 'Mức: vừa' : 'Mức: ít rác'}
+                {!hasFill ? 'Mức: --' : isFull ? 'Đầy: cần đổ rác' : fill >= 50 ? 'Mức: vừa' : 'Mức: ít rác'}
               </Text>
               <Text style={styles.metricMini}>
-                Khoảng cách: {data.distanceCm != null ? `${data.distanceCm} cm` : '--'}
+                Khoảng cách: {hasData && data.distanceCm != null ? `${formatMeasurement(data.distanceCm)} cm` : '--'}
               </Text>
             </View>
           </View>
@@ -241,8 +182,17 @@ export default function DeviceCard({ device, onPress }) {
       }
 
       case 'window-sensor': {
-        const isOpen = Boolean(data.doorOpen);
-        const isAlarm = Boolean(data.alarm);
+        const doorState = data.doorOpen ?? data.windowOpen;
+        const hasDoorState = hasData && typeof doorState === 'boolean';
+        const isOpen = Boolean(doorState);
+        const isAlarm = hasData && Boolean(data.alarm);
+        const servoText = !hasData
+          ? '--'
+          : data.locked === true || data.servo === 'close'
+            ? 'Đã khóa'
+            : data.locked === false || data.servo === 'open'
+              ? 'Đang mở khóa'
+              : '--';
 
         return (
           <View style={styles.telemetryGrid}>
@@ -252,23 +202,21 @@ export default function DeviceCard({ device, onPress }) {
               </View>
             )}
             <View style={styles.metricRow}>
-              <Text style={styles.metricLabel}>Cửa sổ:</Text>
-              <Text style={[styles.metricValue, { color: isOpen ? '#dc2626' : '#059669' }]}>
-                {isOpen ? 'Đang hé/mở' : 'Đang đóng'}
+              <Text style={styles.metricLabel}>Cảm biến cửa (MC-38):</Text>
+              <Text style={[styles.metricValue, hasDoorState ? { color: isOpen ? '#dc2626' : '#059669' } : null]}>
+                {!hasDoorState ? '--' : isOpen ? 'Đang mở' : 'Đang đóng'}
               </Text>
             </View>
             <View style={styles.metricRow}>
-              <Text style={styles.metricLabel}>Chuyển động:</Text>
-              <Text style={styles.metricValue}>
-                {data.motion ? 'Có người lại gần' : 'Không có chuyển động'}
-              </Text>
+              <Text style={styles.metricLabel}>Khóa servo:</Text>
+              <Text style={styles.metricValue}>{servoText}</Text>
             </View>
           </View>
         );
       }
 
       case 'lights': {
-        const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+        const rooms = hasData && Array.isArray(data.rooms) ? data.rooms : [];
         const lit = rooms.filter((r) => r.on);
         return (
           <View style={styles.telemetryContainer}>
@@ -288,13 +236,13 @@ export default function DeviceCard({ device, onPress }) {
       }
 
       case 'fan': {
-        const modeText = data.mode === 'on' ? 'Bật tay' : data.mode === 'off' ? 'Tắt tay' : 'Tự động';
+        const modeText = !hasData ? '--' : data.mode === 'on' ? 'Bật tay' : data.mode === 'off' ? 'Tắt tay' : 'Tự động';
         return (
           <View style={styles.telemetryContainer}>
             <View style={styles.metricRow}>
-              <Text style={styles.metricLabel}>Quạt:</Text>
-              <Text style={[styles.metricValue, { color: data.on ? '#0284c7' : '#1f2937' }]}>
-                {data.on == null ? '--' : data.on ? 'Đang chạy' : 'Đang tắt'}
+              <Text style={styles.metricLabel}>Quạt bếp:</Text>
+              <Text style={[styles.metricValue, hasData && data.on ? { color: '#0284c7' } : null]}>
+                {!hasData || data.on == null ? '--' : data.on ? 'Đang chạy' : 'Đang tắt'}
               </Text>
             </View>
             <View style={styles.metricRow}>
@@ -305,13 +253,20 @@ export default function DeviceCard({ device, onPress }) {
         );
       }
 
-      case 'ai-nha': {
-        const stateText = { starting: 'Đang khởi động', listening: 'Đang nghe', speaking: 'Đang nói', speaker: 'Chế độ loa' }[data.state];
+      case 'ai-nha':
+      case 'smart-speaker': {
+        const mergedData = hasData ? data : speakerData;
+        const hasAiData = hasData || Boolean(speakerLive?.hasData && Object.keys(speakerData).length > 0);
+        const stateText = { starting: 'Đang khởi động', listening: 'Đang nghe', speaking: 'Đang nói', speaker: 'Chế độ loa' }[mergedData.state];
         return (
           <View style={styles.telemetryContainer}>
             <View style={styles.metricRow}>
+              <Text style={styles.metricLabel}>Nhận diện AI:</Text>
+              <Text style={[styles.metricValue, { color: '#7c3aed' }]}>Trợ lí AI Jack</Text>
+            </View>
+            <View style={styles.metricRow}>
               <Text style={styles.metricLabel}>Trạng thái:</Text>
-              <Text style={styles.metricValue}>{stateText || data.state || '--'}</Text>
+              <Text style={styles.metricValue}>{hasAiData ? (stateText || mergedData.state || '--') : '--'}</Text>
             </View>
           </View>
         );
@@ -320,7 +275,7 @@ export default function DeviceCard({ device, onPress }) {
       default:
         return (
           <Text style={styles.defaultHint}>
-            {isOnline ? 'Đang gửi dữ liệu bình thường' : 'Chưa có dữ liệu viễn trắc'}
+            {isOnline ? 'Đang gửi dữ liệu bình thường' : hasData ? 'Đang hiển thị trạng thái lần cuối' : '--'}
           </Text>
         );
     }
@@ -369,7 +324,11 @@ export default function DeviceCard({ device, onPress }) {
         <View style={styles.statusBadge}>
           <View style={[styles.dot, isOnline ? styles.onlineDot : styles.offlineDot]} />
           <Text style={styles.statusLabel}>
-            {isOnline ? 'Trực tuyến' : 'Ngoại tuyến'}
+            {isOnline
+              ? 'Trực tuyến'
+              : hasAnyData
+                ? 'Ngoại tuyến · Trạng thái cuối'
+                : 'Ngoại tuyến · --'}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color="#9ca3af" />

@@ -52,6 +52,13 @@ export async function sendDeviceCommandApi(deviceId, command) {
   });
 }
 
+export async function sendVoiceCommandApi(text) {
+  return await apiRequest('/api/ai-assistant/command', {
+    method: 'POST',
+    body: JSON.stringify({ text })
+  });
+}
+
 // Chia sẻ thiết bị
 export async function getDeviceSharesApi(deviceId) {
   return await apiRequest(`/api/my-devices/${deviceId}/shares`);

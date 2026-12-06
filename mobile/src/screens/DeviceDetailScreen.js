@@ -8,8 +8,10 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  Platform
+  Platform,
+  StatusBar as RNStatusBar
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
 import { getDeviceHistoryApi } from '../api/devicesApi';
@@ -17,13 +19,29 @@ import { getEnvironmentStatus } from '../utils/environmentStatus';
 import { telemetryEntries, historySummary } from '../utils/telemetryDisplay';
 import HomeControlPanel, { CONTROLLABLE_DEVICES } from '../components/HomeControlPanel';
 
+const DEVICE_NAMES = {
+  'smart-bin': 'Thùng rác thông minh',
+  'smart-door-lock': 'Khóa cửa thông minh',
+  'environment-sensor': 'Bếp thông minh',
+  'window-sensor': 'Cửa sổ thông minh',
+  'smart-speaker': 'Trợ lí AI Jack',
+  'ai-nha': 'Trợ lí AI Jack',
+  lights: 'Đèn 5 khu vực',
+  fan: 'Bếp thông minh'
+};
+
 export default function DeviceDetailScreen({ device, onBack }) {
   const { liveData, updateDeviceName, unclaimDevice } = useDevices();
 
   const isOwner = device.access === 'owner';
   const live = liveData[device.id];
+  const isOnline = Boolean(live?.brokerConnected && live?.fresh);
   const data = live?.data || {};
-  const environmentStatus = device.id === 'environment-sensor' ? getEnvironmentStatus(live) : null;
+  const hasData = Boolean(live?.hasData && Object.keys(data).length > 0);
+  const displayName = device.customName || DEVICE_NAMES[device.id] || device.code || device.id;
+  const environmentStatus = device.id === 'environment-sensor'
+    ? (hasData ? getEnvironmentStatus({ ...live, fresh: true, brokerConnected: true }) : { code: 'UNKNOWN', text: '--', color: '#64748b' })
+    : null;
 
   const [customName, setCustomName] = useState(device.customName || '');
   const [isUpdatingName, setIsUpdatingName] = useState(false);
@@ -99,13 +117,14 @@ export default function DeviceDetailScreen({ device, onBack }) {
 
   return (
     <View style={styles.container}>
+      <StatusBar style="dark" />
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
           <Ionicons name="arrow-back" size={24} color="#1e293b" />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {device.customName || device.code || device.id}
+          {displayName}
         </Text>
         <View style={{ width: 36 }} />
       </View>
@@ -118,7 +137,7 @@ export default function DeviceDetailScreen({ device, onBack }) {
               <Ionicons name="hardware-chip-outline" size={32} color="#0f766e" />
             </View>
             <View style={styles.heroText}>
-              <Text style={styles.heroName}>{device.customName || device.id}</Text>
+              <Text style={styles.heroName}>{displayName}</Text>
               <Text style={styles.heroCode}>Mã phần cứng: {device.code || device.id}</Text>
             </View>
             <View style={[styles.accessPill, isOwner ? styles.ownerPill : styles.viewerPill]}>
@@ -161,7 +180,9 @@ export default function DeviceDetailScreen({ device, onBack }) {
 
         {/* Bảng Dữ liệu viễn trắc tức thời */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Dữ liệu viễn trắc trực tiếp</Text>
+          <Text style={styles.cardTitle}>
+            {!isOnline && hasData ? 'Trạng thái lần cuối (Ngoại tuyến)' : 'Dữ liệu viễn trắc trực tiếp'}
+          </Text>
           {environmentStatus && (
             <View style={[styles.environmentStatusBox, { borderColor: environmentStatus.color }]}>
               <Text style={[styles.environmentStatusLabel, { color: environmentStatus.color }]}>
@@ -180,7 +201,7 @@ export default function DeviceDetailScreen({ device, onBack }) {
               </View>
             ))}
             {Object.keys(data).length === 0 && (
-              <Text style={styles.emptyHint}>Chưa nhận được gói tin telemetry từ Gateway.</Text>
+              <Text style={styles.emptyHint}>-- (Chưa có dữ liệu từ thiết bị)</Text>
             )}
           </View>
         </View>
@@ -266,7 +287,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: (Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0) + 12,
+    paddingBottom: 14,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9'

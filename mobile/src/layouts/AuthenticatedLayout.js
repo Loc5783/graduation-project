@@ -15,10 +15,11 @@ export default function AuthenticatedLayout({
   fontScale
 }) {
   const { markActivity } = useAuth();
+  const usesLightHeader = currentScreen === 'dashboard' || currentScreen === 'notifications';
   return (
     // Mỗi lần chạm màn hình được tính là đang dùng app (đã giới hạn 1 lần/phút trong AuthContext).
     <View style={[styles.container, { backgroundColor: colors.background }]} onTouchStart={markActivity}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={usesLightHeader || !isDark ? 'dark' : 'light'} />
       <View style={styles.screenArea}>
         {children}
       </View>

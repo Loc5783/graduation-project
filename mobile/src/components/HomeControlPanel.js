@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useDevices } from '../context/DevicesContext';
+import { sendVoiceCommandApi } from '../api/devicesApi';
+import { formatMeasurement } from '../utils/formatMeasurement';
 
 /**
  * Bảng điều khiển cho thiết bị của firmware mới: Đèn 5 khu vực, Quạt bếp, AI Nhà.
  * Giống trang home-controls trên web: đọc /api/live-devices, gửi lệnh qua
  * POST /api/live-devices/:id/command (chỉ chủ sở hữu được gửi).
  */
-export const CONTROLLABLE_DEVICES = ['lights', 'fan', 'ai-nha', 'window-sensor', 'smart-bin', 'smart-door-lock'];
+export const CONTROLLABLE_DEVICES = ['lights', 'fan', 'environment-sensor', 'ai-nha', 'smart-speaker', 'window-sensor', 'smart-bin', 'smart-door-lock'];
 
 const FAN_REASON = {
   gas: 'Có gas', temperature: 'Nhiệt độ cao', manual: 'Điều khiển tay',
@@ -87,10 +89,10 @@ function FanBody({ data, send, pending, canControl }) {
   const active = data.mode === 'on' ? 'ON' : data.mode === 'off' ? 'OFF' : 'auto';
   return (
     <>
-      <InfoRow label="Quạt" value={data.on ? 'Đang chạy' : 'Đang tắt'} highlight={data.on} />
-      <InfoRow label="Lý do" value={FAN_REASON[data.reason] || data.reason || '—'} />
-      <InfoRow label="Gas bếp (ADC)" value={data.gasRaw ?? '—'} />
-      <InfoRow label="Nhiệt độ bếp" value={typeof data.temperature === 'number' ? `${data.temperature} °C` : '—'} />
+      <InfoRow label="Quạt bếp" value={data.on == null ? '--' : data.on ? 'Đang chạy' : 'Đang tắt'} highlight={data.on} />
+      <InfoRow label="Lý do" value={FAN_REASON[data.reason] || data.reason || '--'} />
+      <InfoRow label="Gas bếp (ADC)" value={formatMeasurement(data.gasRaw)} />
+      <InfoRow label="Nhiệt độ bếp" value={typeof data.temperature === 'number' ? `${formatMeasurement(data.temperature)} °C` : '--'} />
       <Text style={styles.hint}>Chế độ quạt:</Text>
       <View style={styles.actions}>
         {modes.map(([cmd, label]) => (
@@ -102,12 +104,82 @@ function FanBody({ data, send, pending, canControl }) {
   );
 }
 
-function AiNhaBody({ data, send, pending, canControl }) {
-  const tones = [['ready', 'Sẵn sàng'], ['ok', 'OK'], ['fail', 'Lỗi'], ['timeout', 'Hết giờ']];
+function KitchenBody({ data, fanData, send, sendTo, pending, canControl }) {
+  const modes = [['auto', 'Tự động'], ['ON', 'Bật'], ['OFF', 'Tắt']];
+  const active = fanData?.mode === 'on' ? 'ON' : fanData?.mode === 'off' ? 'OFF' : 'auto';
+  const fanState = fanData?.on == null ? '--' : fanData.on ? 'Đang chạy' : 'Đang tắt';
   return (
     <>
-      <InfoRow label="Trạng thái" value={AI_STATE[data.state] || data.state || '—'} />
-      <InfoRow label="Mức ồn nền" value={data.noiseFloor ?? '—'} />
+      <InfoRow label="Gas bếp (ADC)" value={formatMeasurement(data?.gasRaw ?? fanData?.gasRaw)} />
+      <InfoRow label="Nhiệt độ bếp" value={typeof data?.temperature === 'number' ? `${formatMeasurement(data.temperature)} °C` : typeof fanData?.temperature === 'number' ? `${formatMeasurement(fanData.temperature)} °C` : '--'} />
+      <InfoRow label="Độ ẩm bếp" value={typeof data?.humidity === 'number' ? `${formatMeasurement(data.humidity)}%` : '--'} />
+      <InfoRow label="Quạt bếp" value={fanState} highlight={Boolean(fanData?.on)} />
+      <InfoRow label="Lý do quạt" value={FAN_REASON[fanData?.reason] || fanData?.reason || '--'} />
+      <Text style={styles.hint}>Điều khiển quạt bếp:</Text>
+      <View style={styles.actions}>
+        {modes.map(([cmd, label]) => (
+          <Btn key={cmd} label={label} active={active === cmd} onPress={() => (sendTo ? sendTo('fan', cmd) : send(cmd))}
+            disabled={!canControl || !!pending} busy={pending === cmd} />
+        ))}
+      </View>
+    </>
+  );
+}
+
+function AiNhaBody({ data, send, pending, canControl }) {
+  const tones = [['ready', 'Sẵn sàng'], ['ok', 'OK'], ['fail', 'Lỗi'], ['timeout', 'Hết giờ']];
+  const quickCmds = ['Mở cửa', 'Đóng cửa', 'Bật đèn phòng ngủ', 'Tắt đèn phòng ngủ', 'Bật tất cả đèn', 'Tắt tất cả đèn', 'Bật quạt', 'Tắt quạt'];
+  const [voiceInput, setVoiceInput] = useState('');
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(null);
+
+  const runVoice = async (text) => {
+    const clean = String(text || '').trim();
+    if (!clean || !canControl) return;
+    setVoiceBusy(true);
+    setVoiceReply(null);
+    try {
+      const res = await sendVoiceCommandApi(clean);
+      setVoiceReply({ ok: Boolean(res?.success), text: res?.message || (res?.success ? 'Đã thực hiện.' : 'Không hiểu lệnh.') });
+    } catch {
+      setVoiceReply({ ok: false, text: 'Không kết nối được máy chủ.' });
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <InfoRow label="Nhận diện AI" value="Trợ lí AI Jack (Hello Jack)" highlight />
+      <InfoRow label="Trạng thái" value={AI_STATE[data?.state] || data?.state || '--'} />
+      <InfoRow label="Mức ồn nền" value={formatMeasurement(data?.noiseFloor)} />
+
+      <Text style={styles.hint}>Ra lệnh cho Trợ lí AI (Hello Jack):</Text>
+      <View style={styles.voiceRow}>
+        <TextInput
+          style={styles.voiceInput}
+          value={voiceInput}
+          onChangeText={setVoiceInput}
+          placeholder="VD: Hello Jack bật đèn phòng ngủ"
+          editable={canControl && !voiceBusy}
+        />
+        <Btn
+          label="Gửi"
+          primary
+          onPress={() => { const t = voiceInput; setVoiceInput(''); runVoice(t); }}
+          disabled={!canControl || voiceBusy || !voiceInput.trim()}
+          busy={voiceBusy}
+        />
+      </View>
+      <View style={styles.actions}>
+        {quickCmds.map((q) => (
+          <Btn key={q} label={q} onPress={() => runVoice(q)} disabled={!canControl || voiceBusy} />
+        ))}
+      </View>
+      {voiceReply && (
+        <Text style={[styles.message, voiceReply.ok ? styles.messageOk : styles.messageErr]}>{voiceReply.text}</Text>
+      )}
+
       <Text style={styles.hint}>Phát thử âm báo trên loa:</Text>
       <View style={styles.actions}>
         {tones.map(([tone, label]) => {
@@ -148,12 +220,15 @@ function DoorBody({ data, send, pending, canControl }) {
 
 function BinBody({ data }) {
   const LEVEL = { low: 'Ít rác', medium: 'Vừa', full: 'Đầy', error: 'Lỗi cảm biến' };
-  const pct = typeof data.fillPercent === 'number' ? `${Math.round(data.fillPercent)}%` : '—';
-  const full = data.full === true || data.level === 'full';
+  const pct = typeof data.fillPercent === 'number' ? `${formatMeasurement(data.fillPercent)}%` : '--';
+  const full = Number.isFinite(data.fillPercent) ? data.fillPercent >= 85 : data.full === true || data.level === 'full';
   return (
     <>
       <InfoRow label="Mức rác" value={pct} highlight={full} />
-      <InfoRow label="Trạng thái" value={LEVEL[data.level] || '—'} />
+      <InfoRow label="Trạng thái" value={LEVEL[data.level] || '--'} />
+      {typeof data.distanceCm === 'number' && data.distanceCm >= 0 && (
+        <InfoRow label="Khoảng cách" value={`${formatMeasurement(data.distanceCm)} cm`} />
+      )}
       {full && <Text style={styles.warn}>Thùng rác đã đầy. Hãy đổ rác.</Text>}
       {data.sensorOk === false && <Text style={styles.warn}>Lỗi cảm biến khoảng cách: kiểm tra dây HC-SR04.</Text>}
     </>
@@ -161,22 +236,36 @@ function BinBody({ data }) {
 }
 
 function WindowBody({ data, send, pending, canControl }) {
-  const open = data.windowOpen === true;
-  const motor = data.servo === 'open' ? 'Đã mở' : data.servo === 'close' ? 'Đã đóng' : 'Đứng yên';
+  const doorState = data.doorOpen ?? data.windowOpen;
+  const doorText = typeof doorState === 'boolean' ? (doorState ? 'Đang mở' : 'Đang đóng') : '--';
+  const servoText = data.locked === true || data.servo === 'close'
+    ? 'Đã khóa'
+    : data.locked === false || data.servo === 'open'
+      ? 'Đang mở khóa'
+      : '--';
   return (
     <>
-      <InfoRow label="Cửa sổ" value={open ? 'Đang mở' : 'Đã đóng'} />
-      <InfoRow label="Động cơ" value={motor} />
-      {data.closeFailed && <Text style={styles.warn}>Đã ra lệnh đóng nhưng cửa sổ vẫn mở.</Text>}
+      <InfoRow label="Cảm biến cửa (MC-38)" value={doorText} />
+      <InfoRow label="Khóa servo" value={servoText} />
+      {data.closeFailed && <Text style={styles.warn}>Đã ra lệnh khóa nhưng cửa sổ vẫn mở.</Text>}
       <View style={styles.actions}>
-        <Btn label="Mở cửa sổ" onPress={() => send('open')} disabled={!canControl || !!pending} busy={pending === 'open'} />
-        <Btn label="Đóng cửa sổ" primary onPress={() => send('close')} disabled={!canControl || !!pending} busy={pending === 'close'} />
+        <Btn label="Mở khóa servo" onPress={() => send('open')} disabled={!canControl || !!pending} busy={pending === 'open'} />
+        <Btn label="Khóa servo" primary onPress={() => send('close')} disabled={!canControl || !!pending} busy={pending === 'close'} />
       </View>
     </>
   );
 }
 
-const BODIES = { lights: LightsBody, fan: FanBody, 'ai-nha': AiNhaBody, 'window-sensor': WindowBody, 'smart-bin': BinBody, 'smart-door-lock': DoorBody };
+const BODIES = {
+  lights: LightsBody,
+  fan: FanBody,
+  'environment-sensor': KitchenBody,
+  'ai-nha': AiNhaBody,
+  'smart-speaker': AiNhaBody,
+  'window-sensor': WindowBody,
+  'smart-bin': BinBody,
+  'smart-door-lock': DoorBody
+};
 
 export default function HomeControlPanel({ device }) {
   const { liveData, sendDeviceCommand } = useDevices();
@@ -188,15 +277,21 @@ export default function HomeControlPanel({ device }) {
 
   const live = liveData[device.id];
   const data = live?.data;
+  const fanData = device.id === 'environment-sensor' ? liveData.fan?.data : undefined;
+  const speakerData = device.id === 'ai-nha' ? liveData['smart-speaker']?.data : undefined;
+  const effectiveData = (data && Object.keys(data).length > 0) ? data : (speakerData || data);
   const online = Boolean(live?.brokerConnected && live?.fresh);
   const canControl = device.access === 'owner';
-  const hasData = data && Object.keys(data).length > 0;
+  const hasData = Boolean(
+    (effectiveData && Object.keys(effectiveData).length > 0) ||
+    (fanData && Object.keys(fanData).length > 0)
+  );
 
-  async function send(command) {
+  async function sendTo(targetDeviceId, command) {
     setPending(command);
     setMessage(null);
     try {
-      const res = await sendDeviceCommand(device.id, command);
+      const res = await sendDeviceCommand(targetDeviceId, command);
       if (res.success) setMessage({ ok: true, text: 'Đã gửi. Chờ thiết bị xác nhận…' });
       else if (res.status === 403) setMessage({ ok: false, text: 'Chỉ chủ thiết bị mới được điều khiển.' });
       else if (res.status === 0) setMessage({ ok: false, text: 'Không kết nối được máy chủ.' });
@@ -206,6 +301,10 @@ export default function HomeControlPanel({ device }) {
     }
   }
 
+  function send(command) {
+    return sendTo(device.id, command);
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
@@ -213,12 +312,12 @@ export default function HomeControlPanel({ device }) {
         <View style={[styles.statusPill, online ? styles.statusOn : styles.statusOff]}>
           <View style={[styles.dot, { backgroundColor: online ? '#16a34a' : '#dc2626' }]} />
           <Text style={[styles.statusText, { color: online ? '#166534' : '#991b1b' }]}>
-            {online ? 'Đang kết nối' : 'Mất kết nối'}
+            {online ? 'Đang kết nối' : 'Ngoại tuyến'}
           </Text>
         </View>
       </View>
-      {typeof data?.wifiRssi === 'number' && <Text style={styles.rssi}>Wi-Fi {data.wifiRssi} dBm</Text>}
-      {!online && hasData && <Text style={styles.warn}>Số liệu bên dưới có thể đã cũ.</Text>}
+      {typeof effectiveData?.wifiRssi === 'number' && <Text style={styles.rssi}>Wi-Fi {effectiveData.wifiRssi} dBm</Text>}
+      {!online && hasData && <Text style={styles.warn}>Thiết bị đang ngoại tuyến · Đang hiển thị trạng thái cuối.</Text>}
       {!canControl && (
         <View style={styles.viewerNote}>
           <Ionicons name="eye-outline" size={14} color="#64748b" />
@@ -227,9 +326,9 @@ export default function HomeControlPanel({ device }) {
       )}
 
       {hasData ? (
-        <Body data={data} send={send} pending={pending} canControl={canControl} />
+        <Body data={effectiveData || {}} fanData={fanData} send={send} sendTo={sendTo} pending={pending} canControl={canControl} />
       ) : (
-        <Text style={styles.notice}>Thiết bị đang mất kết nối. Kiểm tra nguồn điện và Wi-Fi của ESP.</Text>
+        <Text style={styles.notice}>-- (Chưa có dữ liệu từ thiết bị)</Text>
       )}
 
       {message && (
@@ -278,6 +377,8 @@ const styles = StyleSheet.create({
   infoValueOn: { color: '#0f766e' },
   hint: { fontSize: 13, color: '#475569', marginTop: 12, marginBottom: 8 },
   notice: { fontSize: 14, color: '#64748b', paddingVertical: 8 },
+  voiceRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'center' },
+  voiceInput: { flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 10, fontSize: 13, color: '#0f172a', backgroundColor: '#f8fafc' },
   message: { fontSize: 13, marginTop: 4 },
   messageOk: { color: '#166534' },
   messageErr: { color: '#b91c1c' }

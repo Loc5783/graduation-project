@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, Platform, BackHandler } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -14,6 +14,7 @@ import {
   getAccountActivityApi
 } from '../api/settingsApi';
 import { previewPrivacyDataApi, exportPrivacyDataApi } from '../api/privacyApi';
+import { generateAndShareA4Pdf, saveAndShareTextExport } from '../utils/privacyPdfReport';
 import { sendSupportRequestApi } from '../api/supportApi';
 import { sendTestPushApi, getPushStatusApi } from '../api/pushApi';
 import {
@@ -51,6 +52,17 @@ export default function SettingsScreen({ onBack }) {
   } = useTheme();
 
   const [section, setSection] = useState('menu');
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (section !== 'menu') {
+        setSection('menu');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [section]);
   const [isTestingUrl, setIsTestingUrl] = useState(false);
   const [remoteError, setRemoteError] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
@@ -194,17 +206,29 @@ export default function SettingsScreen({ onBack }) {
         days: exportDays,
         format: exportFormat
       });
-      if (res.success !== false) {
-        Alert.alert(
-          'Xuất dữ liệu thành công',
-          `Đã tạo tệp dữ liệu quyền riêng tư định dạng ${exportFormat.toUpperCase()}.\nCác thông tin bảo mật nhạy cảm (khóa bí mật, token, cookie) đã được loại bỏ an toàn.`,
-          [{ text: 'Đóng' }]
-        );
+      if (res.success && res.data) {
+        if (exportFormat === 'pdf_data') {
+          await generateAndShareA4Pdf(res.data);
+          Alert.alert(
+            'Đã tạo báo cáo PDF (A4)',
+            'Tài liệu khổ A4 đã được tạo sạch sẽ (đã loại bỏ mật khẩu, token và cookie nhạy cảm).',
+            [{ text: 'Đóng' }]
+          );
+        } else if (exportFormat === 'json') {
+          await saveAndShareTextExport(
+            JSON.stringify(res.data, null, 2),
+            `privacy-export-${exportDays}d.json`,
+            'application/json'
+          );
+        } else {
+          const csvText = typeof res.data === 'string' ? res.data : (res.data?.message || '');
+          await saveAndShareTextExport(csvText, `privacy-export-${exportDays}d.csv`, 'text/csv');
+        }
       } else {
         Alert.alert('Xuất thất bại', res.message || 'Máy chủ từ chối yêu cầu xuất dữ liệu.');
       }
     } catch (err) {
-      Alert.alert('Lỗi xuất file', err?.message || 'Không thể kết nối máy chủ để tải tệp.');
+      Alert.alert('Lỗi xuất file', err?.message || 'Không thể tạo hoặc lưu tệp trên máy.');
     } finally {
       setIsExporting(false);
     }

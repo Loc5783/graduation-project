@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, Vibration, Platform, Animated } from 'react-native';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useAlerts } from '../context/AlertContext';
+import { vibrateAlarm, cancelAlarmVibration } from '../utils/alarmVibration';
 
 // Còi báo động phát lặp lại khi có cảnh báo NGUY HIỂM (CRITICAL) đang hiển thị toàn màn hình.
 // LƯU Ý: cần chạy "npx expo install expo-audio" trong thư mục mobile trước khi build,
@@ -27,8 +28,8 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
 
     if (visible) {
       // 1. Rung liên tục theo nhịp còi báo động
-      if (Platform.OS !== 'web' && isVibrationEnabled) {
-        Vibration.vibrate([0, 600, 300, 600], true);
+      if (isVibrationEnabled) {
+        vibrateAlarm([0, 600, 300, 600], true);
       }
 
       // 2. Phát còi báo động lặp lại, kể cả khi điện thoại đang ở chế độ im lặng
@@ -51,7 +52,7 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
       );
       loopAnim.start();
     } else {
-      Vibration.cancel();
+      cancelAlarmVibration();
       try {
         player.pause();
         player.seekTo(0);
@@ -61,7 +62,7 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
     }
 
     return () => {
-      Vibration.cancel();
+      cancelAlarmVibration();
       loopAnim?.stop();
       try {
         player.pause();
@@ -86,7 +87,13 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
         <Animated.View style={[styles.iconCircle, { transform: [{ scale: pulseAnim }] }]}>
           <Ionicons name="warning" size={72} color="#dc2626" />
         </Animated.View>
-        <Text style={styles.badge}>NGUY HIỂM</Text>
+        <Text style={styles.badge}>CẢNH BÁO KHẨN CẤP</Text>
+        {criticalAlert.deviceName && (
+          <View style={styles.devicePill}>
+            <Ionicons name="hardware-chip-outline" size={16} color="#ffffff" />
+            <Text style={styles.devicePillText}>Thiết bị: {criticalAlert.deviceName}</Text>
+          </View>
+        )}
         <Text style={styles.title}>{criticalAlert.title}</Text>
         <Text style={styles.message}>{criticalAlert.message}</Text>
 
@@ -94,19 +101,23 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
           style={styles.primaryBtn}
           activeOpacity={0.85}
           onPress={() => {
+            cancelAlarmVibration();
             dismissAlert(criticalAlert.id);
-            onOpenAlerts?.();
           }}
         >
-          <Text style={styles.primaryBtnText}>XEM CHI TIẾT & XỬ LÝ NGAY</Text>
+          <Text style={styles.primaryBtnText}>TẮT BÁO ĐỘNG & DỪNG RUNG</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.secondaryBtn}
           activeOpacity={0.7}
-          onPress={() => dismissAlert(criticalAlert.id)}
+          onPress={() => {
+            cancelAlarmVibration();
+            dismissAlert(criticalAlert.id);
+            onOpenAlerts?.();
+          }}
         >
-          <Text style={styles.secondaryBtnText}>Tạm ẩn</Text>
+          <Text style={styles.secondaryBtnText}>Xem chi tiết & Xử lý</Text>
         </TouchableOpacity>
       </View>
     </Modal>
@@ -141,6 +152,21 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     marginBottom: 10,
     opacity: 0.9
+  },
+  devicePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginBottom: 14
+  },
+  devicePillText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700'
   },
   title: {
     color: '#ffffff',
