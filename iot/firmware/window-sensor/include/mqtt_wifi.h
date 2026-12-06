@@ -59,6 +59,9 @@ static void onEvent(void *, esp_event_base_t, int32_t id, void *data) {
 
 // Ket noi Wi-Fi, in dau "." giong firmware goc. Tra ve true neu da co Wi-Fi.
 inline bool connectWifi(const char *hostname, uint32_t timeoutMs = 15000) {
+  WiFi.persistent(false);
+  WiFi.disconnect(true, true);
+  delay(200);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(hostname);
   // Tat che do tiet kiem dien Wi-Fi: mac dinh ESP32 ngu giua cac beacon nen lenh MQTT

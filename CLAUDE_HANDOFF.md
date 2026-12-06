@@ -171,7 +171,7 @@ Bảng chân, topic, lệnh: `iot/firmware/README.md` và README của từng th
 | # | Thiết bị | Trạng thái | Việc còn lại |
 |---|---|---|---|
 | 1 | AI Nhà (`ai-nha`) | Online, nhận lệnh `TONE:*` từ web/app | Trợ lý giọng nói tải audio từ `http://192.168.137.1:8001/api/assistant/audio/<mã>`; server đó **không có trong repo** |
-| 2 | Cảm biến bếp (`environment-sensor`) | Chạy. Sấy MQ-2 2 phút; gas ≥ 1200 cảnh báo, ≥ 2200 nguy hiểm; ≥ 40 °C còi kêu | Còi nhỏ: phần cứng, chưa xác định loại còi 2 chân hay 3 chân |
+| 2 | Cảm biến bếp (`environment-sensor`) | 06/12: board ESP32 riêng **hỏng**. Code đã gộp vào firmware AI Nhà (`smart-speaker/src/kitchen_sensor.cpp`, task riêng, MQTT riêng), topic giữ nguyên. Sấy MQ-2 2 phút; gas ≥ 1200 cảnh báo, ≥ 2200 nguy hiểm; ≥ 40 °C còi kêu | Nối lại dây theo `smart-speaker/PINOUT.md` rồi nạp board AI Nhà (build OK, **chưa nạp**). Kiểm tra lại số ADC gas trên ESP32-S3. Còi nhỏ: chưa xác định loại còi 2 chân hay 3 chân |
 | 3 | Quạt bếp (`fan`) | Chạy: `ON`/`OFF`/`auto` (tự bật theo gas) | — |
 | 4 | Đèn 5 phòng (`lights`) | Board chạy firmware cũ, vẫn điều khiển được | Bản trong repo chưa nạp được (lỗi "Wrong boot mode": giữ nút BOOT khi nạp) |
 | 5 | Cửa sổ (`window-sensor`) | Board nhận lệnh `open`/`close` | Servo không quay: kiểm tra dây GPIO25 / 5V / GND (phần cứng) |

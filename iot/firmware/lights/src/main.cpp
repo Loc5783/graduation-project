@@ -76,12 +76,18 @@ void loop() {
   }
   if (wasConnected && !net::mqttConnected) { wasConnected = false; Serial.println("[MQTT] Mat ket noi, dang thu lai..."); }
 
+  static uint32_t lastTele = 0;
   String topic, data;
-  if (net::takeMessage(topic, data) && topic == T_COMMAND) { data.trim(); onCommand(data); }
+  while (net::takeMessage(topic, data)) {
+    if (topic == T_COMMAND) {
+      data.trim();
+      onCommand(data);
+      lastTele = millis();
+    }
+  }
 
   if (WiFi.status() != WL_CONNECTED) { static uint32_t t; if (millis() - t > 10000) { t = millis(); WiFi.reconnect(); } }
 
-  static uint32_t lastTele = 0;
   if (millis() - lastTele >= TELEMETRY_MS) { lastTele = millis(); sendTelemetry(); }
   delay(20);
 }

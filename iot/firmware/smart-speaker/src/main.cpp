@@ -4,11 +4,14 @@
 //   TONE:ready | TONE:ok | TONE:fail | TONE:timeout   -> phat tieng bip
 //   <ma file> (hoac PLAY:<ma file>)                    -> tai AUDIO_URL<ma file> roi phat
 //   http://...                                         -> tai dung URL do roi phat
+// Tu 06/12/2026 board nay chay them cam bien bep (MQ-2, DHT11, coi, TFT) trong task rieng:
+// xem src/kitchen_sensor.cpp, chan o include/kitchen_config.h, topic home/environment-sensor/*.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <driver/i2s.h>
 #include "config.h"
 #include "mqtt_wifi.h"
+#include "kitchen_sensor.h"
 
 static const char *state = "starting";
 static char lastText[96] = "";
@@ -218,6 +221,7 @@ void setup() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   digitalWrite(PIN_LED, LOW);
   Serial.println("\n=== AI NHA - ESP32-S3 ===");
+  kitchenBegin();   // cam bien bep: chay ngay, ke ca khi chua co Wi-Fi
 
   audioBuf = (uint8_t *)ps_malloc(MAX_AUDIO_BYTES);
   if (!audioBuf) Serial.println("[LOI] Khong cap phat duoc PSRAM");
@@ -236,6 +240,7 @@ void setup() {
   if (WiFi.status() == WL_CONNECTED) Serial.printf("Wi-Fi OK, IP: %s\n", WiFi.localIP().toString().c_str());
   else Serial.println("Chua co Wi-Fi, se tu thu lai");
   net::startMqtt(MQTT_CLIENT, T_STATUS, "{\"deviceId\":\"ai-nha\",\"online\":false}");
+  kitchenStartMqtt();   // ket noi MQTT rieng cho cam bien bep (home/environment-sensor/*)
   Serial.println("[AI] Che do LOA: mic laptop nghe, board chi phat tieng (MQTT home/ai-nha/command)");
   state = "speaker";
 }

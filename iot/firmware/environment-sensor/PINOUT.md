@@ -1,5 +1,7 @@
 # Cảm biến bếp (SMART KITCHEN V1) – cấu hình chân
 
+> **06/12/2026: board này hỏng.** Cảm biến bếp đã chuyển sang chạy chung ESP AI Nhà (ESP32-S3), chân mới xem [`../smart-speaker/PINOUT.md`](../smart-speaker/PINOUT.md). Bảng dưới là chân trên board cũ, giữ lại để đối chiếu.
+
 Board: **ESP32 DevKit** (1 board: MQ-2 + DHT11 + còi + TFT ST7735)
 
 | Linh kiện | Chân linh kiện | Nối vào ESP32 | Ghi chú |

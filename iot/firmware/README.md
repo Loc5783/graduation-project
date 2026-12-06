@@ -4,8 +4,8 @@ Cập nhật: 05/12/2026. Mỗi thư mục là một project PlatformIO, kèm `R
 
 | # | Thiết bị | Thư mục | Device id (topic `home/<id>/…`) | Board | Cổng nạp trên máy gốc | Lệnh nhận |
 |---|---|---|---|---|---|---|
-| 1 | AI Nhà (loa) | `smart-speaker/` | `ai-nha` | ESP32-S3 N16R8 | COM7, cổng UART (CH343) | `TONE:ready\|ok\|fail\|timeout` |
-| 2 | Cảm biến bếp (MQ-2, DHT11, còi, TFT) | `environment-sensor/` | `environment-sensor` | ESP32 DevKit | COM5 | không |
+| 1 | AI Nhà (loa) **+ cảm biến bếp** | `smart-speaker/` | `ai-nha` và `environment-sensor` | ESP32-S3 N16R8 | COM7, cổng UART (CH343) | `TONE:ready\|ok\|fail\|timeout` |
+| 2 | Cảm biến bếp (MQ-2, DHT11, còi, TFT) | ~~`environment-sensor/`~~ → chạy trên board AI Nhà từ 06/12 | `environment-sensor` | ~~ESP32 DevKit~~ (hỏng) | – | không |
 | 3 | Quạt bếp | `kitchen-fan/` | `fan` | ESP32 DevKit | COM5 | `ON`, `OFF`, `auto` |
 | 4 | Đèn 5 phòng | `lights/` | `lights` | ESP32 DevKit | COM5 | `ROOM:<0-4>:<0\|1>`, `ALL:<0\|1>` |
 | 5 | Cửa sổ thông minh (MC-38, servo) | `window-sensor/` | `window-sensor` | ESP32 DevKit | COM5 | `open`, `close` |
@@ -15,6 +15,8 @@ Cập nhật: 05/12/2026. Mỗi thư mục là một project PlatformIO, kèm `R
 Số COM chỉ đúng trên máy gốc (các board ESP32 DevKit được cắm lần lượt vào cùng một cổng). Máy khác: xem Device Manager.
 
 `smart-plug/` và `smart-curtain/` là firmware cũ của nhóm, chưa nối với hệ thống hiện tại.
+
+**06/12/2026:** board ESP32 riêng của cảm biến bếp hỏng. MQ-2, DHT11, còi và TFT chuyển sang chạy chung ESP AI Nhà: code ở `smart-speaker/src/kitchen_sensor.cpp`, chân mới ở `smart-speaker/PINOUT.md`. Topic `home/environment-sensor/*` giữ nguyên nên backend, web, app và quạt bếp không phải sửa. Thư mục `environment-sensor/` giữ lại để đối chiếu.
 
 ## Mạng chung
 
