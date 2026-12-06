@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useMemo } from 'react';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
@@ -10,9 +11,9 @@ function formatDuration(totalSec) {
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m ${s}s`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+  if (h > 0) return `${h}h ${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+  if (m > 0) return `${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+  return `${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
 }
 
 export default function EnvironmentDurationDoughnut({ durations = {} }) {

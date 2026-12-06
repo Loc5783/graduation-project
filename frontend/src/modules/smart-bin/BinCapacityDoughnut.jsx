@@ -35,8 +35,8 @@ export default function BinCapacityDoughnut({ fillPercent = null, isMeasurementV
       };
     }
 
-    const isFull = clampedFill >= 80;
-    const isMedium = clampedFill >= 40 && clampedFill < 80;
+    const isFull = clampedFill >= 85;
+    const isMedium = clampedFill >= 40 && clampedFill < 85;
     const fillColor = isFull ? '#ef4444' : (isMedium ? '#f59e0b' : '#10b981');
 
     return {
@@ -46,7 +46,7 @@ export default function BinCapacityDoughnut({ fillPercent = null, isMeasurementV
       ],
       datasets: [
         {
-          data: [Math.round(clampedFill), Math.round(freeCapacity)],
+          data: [Number(clampedFill.toFixed(2)), Number(freeCapacity.toFixed(2))],
           backgroundColor: [fillColor, 'rgba(148, 163, 184, 0.15)'],
           borderColor: ['#0f172a', '#0f172a'],
           borderWidth: 2,
@@ -100,7 +100,7 @@ export default function BinCapacityDoughnut({ fillPercent = null, isMeasurementV
           <div className="bin-doughnut-center-label">
             {hasValidReading ? (
               <>
-                <span className="bin-doughnut-center-val">{Math.round(clampedFill)}%</span>
+                <span className="bin-doughnut-center-val">{Number(clampedFill.toFixed(2))}%</span>
                 <span className="bin-doughnut-center-sub">{isEn ? 'Filled' : 'Đã đầy'}</span>
               </>
             ) : (
@@ -116,10 +116,10 @@ export default function BinCapacityDoughnut({ fillPercent = null, isMeasurementV
           <div className="bin-doughnut-legend">
             <div className="bin-legend-item">
               <div className="bin-legend-item-head">
-                <span className="bin-legend-dot" style={{ backgroundColor: clampedFill >= 80 ? '#ef4444' : (clampedFill >= 40 ? '#f59e0b' : '#10b981') }} />
+                <span className="bin-legend-dot" style={{ backgroundColor: clampedFill >= 85 ? '#ef4444' : (clampedFill >= 40 ? '#f59e0b' : '#10b981') }} />
                 <span className="bin-legend-name">{isEn ? 'Trash Filled' : 'Đã chứa'}</span>
               </div>
-              <span className="bin-legend-pct">{Math.round(clampedFill)}%</span>
+              <span className="bin-legend-pct">{Number(clampedFill.toFixed(2))}%</span>
             </div>
 
             <div className="bin-legend-item">
@@ -127,7 +127,7 @@ export default function BinCapacityDoughnut({ fillPercent = null, isMeasurementV
                 <span className="bin-legend-dot" style={{ backgroundColor: 'rgba(148, 163, 184, 0.4)' }} />
                 <span className="bin-legend-name">{isEn ? 'Remaining Capacity' : 'Dung tích trống'}</span>
               </div>
-              <span className="bin-legend-pct">{Math.round(freeCapacity)}%</span>
+              <span className="bin-legend-pct">{Number(freeCapacity.toFixed(2))}%</span>
             </div>
           </div>
         ) : (

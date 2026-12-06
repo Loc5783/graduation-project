@@ -100,7 +100,7 @@ export default function WindowVisualizer({ isLive, data, ageSeconds }) {
             <span className="detail-val">MC-38 (Magnetic Reed Switch)</span>
           </div>
           <div className="footer-detail-item">
-            <span className="detail-label">{en ? 'Freshness' : 'Độ tươi'}:</span>
+            <span className="detail-label">{en ? 'Data status' : 'Trạng thái dữ liệu'}:</span>
             <span className="detail-val">
               {isLive ? (
                 <span className="text-emerald">{en ? 'Live Realtime' : 'Trực tiếp'}</span>

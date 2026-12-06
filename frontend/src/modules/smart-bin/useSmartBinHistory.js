@@ -37,8 +37,8 @@ export function useSmartBinHistory() {
   const isMeasurementValid = Boolean(sensorOk === true && distanceCm !== null && distanceCm >= 0 && rawFillPercent !== null);
   const fillPercent = isMeasurementValid ? rawFillPercent : null;
 
-  const lidOpen = rawData && typeof rawData.lidOpen === 'boolean' ? rawData.lidOpen : null;
-  const mode = rawData && typeof rawData.mode === 'string' ? rawData.mode : 'unknown';
+  const lidOpen = null;
+  const mode = 'monitoring';
 
   const [timeline, setTimeline] = useState([]);
   const [events, setEvents] = useState([]);
@@ -76,7 +76,7 @@ export function useSmartBinHistory() {
     const modeNow = liveNow ? mode : 'unknown';
     const sensorOkNow = liveNow ? sensorOk : null;
     const fillNow = liveNow && isMeasurementValid ? fillPercent : null;
-    const isFullAlert = Boolean(fillNow !== null && fillNow >= 80);
+    const isFullAlert = Boolean(fillNow !== null && fillNow >= 85);
 
     // 2.1. Lần đầu khởi tạo
     if (!hasInitializedRef.current) {
@@ -153,8 +153,6 @@ export function useSmartBinHistory() {
         level: 'warning'
       });
     } else if (prevLive === false && liveNow === true) {
-      const reconnectLidText = lidNow === true ? 'Mở' : (lidNow === false ? 'Đóng' : 'Chưa rõ');
-      const reconnectLidTextEn = lidNow === true ? 'Open' : (lidNow === false ? 'Closed' : 'Unknown');
 
       newEvents.push({
         id: `conn-on-${now}`,
@@ -163,48 +161,14 @@ export function useSmartBinHistory() {
         category: 'connection',
         title: 'Thùng rác trực tuyến trở lại',
         titleEn: 'Smart bin reconnected',
-        detail: `Kết nối lại. Mức đầy: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Chưa đọc được'}, Nắp: ${reconnectLidText}.`,
-        detailEn: `Reconnected. Fill: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Unreadable'}, Lid: ${reconnectLidTextEn}.`,
+        detail: `Kết nối lại. Mức đầy: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Chưa đọc được'}.`,
+        detailEn: `Reconnected. Fill: ${fillNow !== null ? `${Math.round(fillNow)}%` : 'Unreadable'}.`,
         level: 'info'
       });
     }
 
     // Các chuyển đổi trạng thái: CHỈ ghi khi thiết bị đang live liên tục (không bịa sự kiện trong khoảng offline)
     if (prevLive === true && liveNow === true) {
-      // Nắp mở / đóng
-      if (prevLid !== null && lidNow !== null && prevLid !== lidNow) {
-        newEvents.push({
-          id: `lid-${now}`,
-          timestamp: now,
-          type: lidNow ? 'lid_open' : 'lid_closed',
-          category: 'lid',
-          title: lidNow ? 'Nắp thùng rác mở ra' : 'Nắp thùng rác đã đóng',
-          titleEn: lidNow ? 'Trash bin lid opened' : 'Trash bin lid closed',
-          detail: lidNow
-            ? 'Servo điều khiển nắp đã nâng lên góc mở.'
-            : 'Servo điều khiển nắp đã hạ xuống đóng kín thùng.',
-          detailEn: lidNow
-            ? 'Servo moved lid to OPEN position.'
-            : 'Servo lowered lid to CLOSED position.',
-          level: 'info'
-        });
-      }
-
-      // Đổi chế độ
-      if (prevMode !== null && modeNow !== prevMode) {
-        newEvents.push({
-          id: `mode-${now}`,
-          timestamp: now,
-          type: 'mode_change',
-          category: 'mode',
-          title: `Chuyển chế độ: ${modeNow.toUpperCase()}`,
-          titleEn: `Mode changed: ${modeNow.toUpperCase()}`,
-          detail: `Chế độ hoạt động của thùng rác chuyển sang "${modeNow}".`,
-          detailEn: `Operating mode changed to "${modeNow}".`,
-          level: 'info'
-        });
-      }
-
       // Lỗi cảm biến siêu âm
       if (prevSensor !== null && sensorOkNow !== null && prevSensor !== sensorOkNow) {
         newEvents.push({
@@ -224,20 +188,20 @@ export function useSmartBinHistory() {
         });
       }
 
-      // Cảnh báo đầy rác (>=80%)
+      // Cảnh báo đầy rác (>=85%)
       if (prevFull !== null && isFullAlert !== prevFull) {
         newEvents.push({
           id: `full-${now}`,
           timestamp: now,
           type: isFullAlert ? 'bin_full' : 'bin_cleared',
           category: 'alert',
-          title: isFullAlert ? 'CẢNH BÁO: THÙNG RÁC ĐÃ ĐẦY (>=80%)' : 'Thùng rác đã được dọn bớt',
-          titleEn: isFullAlert ? 'ALERT: TRASH BIN FULL (>=80%)' : 'Trash bin emptied',
+          title: isFullAlert ? 'CẢNH BÁO: THÙNG RÁC ĐÃ ĐẦY (>=85%)' : 'Thùng rác đã được dọn bớt',
+          titleEn: isFullAlert ? 'ALERT: TRASH BIN FULL (>=85%)' : 'Trash bin emptied',
           detail: isFullAlert
-            ? `Mức đầy hiện tại là ${fillNow ? Math.round(fillNow) : 80}%. Đèn đỏ và còi cảnh báo kích hoạt.`
+            ? `Mức đầy hiện tại là ${fillNow ? Math.round(fillNow) : 85}%. Trang hiển thị cảnh báo thùng đầy.`
             : 'Mức rác đã giảm xuống dưới ngưỡng cảnh báo an toàn.',
           detailEn: isFullAlert
-            ? `Current fill level is ${fillNow ? Math.round(fillNow) : 80}%. Red LED and alert active.`
+            ? `Current fill level is ${fillNow ? Math.round(fillNow) : 85}%. The dashboard shows a full-bin alert.`
             : 'Trash level dropped below warning threshold.',
           level: isFullAlert ? 'warning' : 'info'
         });

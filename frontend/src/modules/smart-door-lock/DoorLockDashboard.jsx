@@ -54,23 +54,23 @@ export default function DoorLockDashboard() {
           <p className="door-dash-subtitle">
             {isEn
               ? 'Real-time telemetry from ESP32 door lock via internal MQTT broker & gateway.'
-              : 'Dữ liệu thời gian thực từ cảm biến cửa ESP32 qua broker MQTT nội bộ và Gateway.'}
+              : 'Bản tin mới nhất từ cảm biến cửa ESP32 qua MQTT nội bộ.'}
           </p>
         </div>
 
         <div className="door-dash-meta">
           <div className="door-meta-item">
-            <span className="door-meta-label">{isEn ? 'Telemetry Age' : 'Độ tuổi bản tin'}</span>
+            <span className="door-meta-label">{isEn ? 'Last reading received' : 'Nhận số đo cách đây'}</span>
             <span className="door-meta-val">
-              {ageSeconds !== null ? `${ageSeconds}s` : '--'}
+              {ageSeconds !== null ? `${Number(ageSeconds.toFixed(2))}s` : '--'}
             </span>
           </div>
           <div className="door-meta-item">
-            <span className="door-meta-label">{isEn ? 'Status' : 'Tình trạng'}</span>
+            <span className="door-meta-label">{isEn ? 'Data status' : 'Trạng thái dữ liệu'}</span>
             <span className="door-meta-val">
               {isLive
-                ? (isEn ? 'Fresh (<15s)' : 'Tươi mới (<15s)')
-                : (isEn ? 'Stale / Offline' : 'Cũ / Ngoại tuyến')}
+                ? (isEn ? 'Updating' : 'Đang cập nhật')
+                : (isEn ? 'No fresh reading' : 'Chưa có số đo mới')}
             </span>
           </div>
         </div>

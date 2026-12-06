@@ -46,29 +46,29 @@ export default function SmartBinDashboard() {
               role="status"
             >
               <span className="bin-badge-dot" />
-              {isLive ? (isEn ? 'ONLINE' : 'TRỰC TUYẾN') : (isEn ? 'OFFLINE' : 'NGOẠI TUYẾN')}
+              {isLive ? (device?.simulated ? (isEn ? 'SIMULATED' : 'GIẢ LẬP') : (isEn ? 'ONLINE' : 'TRỰC TUYẾN')) : (isEn ? 'OFFLINE' : 'NGOẠI TUYẾN')}
             </span>
           </div>
           <p className="bin-dash-subtitle">
             {isEn
-              ? 'Ultrasonic fill-level monitoring and servo lid tracking via internal MQTT broker.'
-              : 'Giám sát mức rác bằng cảm biến siêu âm HC-SR04 và nắp servo qua broker MQTT nội bộ.'}
+              ? 'Ultrasonic fill-level monitoring monitoring via internal MQTT broker.'
+              : 'Giám sát mức rác bằng cảm biến siêu âm HC-SR04  qua broker MQTT nội bộ.'}
           </p>
         </div>
 
         <div className="bin-dash-meta">
           <div className="bin-meta-item">
-            <span className="bin-meta-label">{isEn ? 'Telemetry Age' : 'Độ tuổi bản tin'}</span>
+            <span className="bin-meta-label">{isEn ? 'Last reading received' : 'Nhận số đo cách đây'}</span>
             <span className="bin-meta-val">
-              {ageSeconds !== null ? `${ageSeconds}s` : '--'}
+              {ageSeconds !== null ? `${Number(ageSeconds.toFixed(2))}s` : '--'}
             </span>
           </div>
           <div className="bin-meta-item">
-            <span className="bin-meta-label">{isEn ? 'Status' : 'Tình trạng'}</span>
+            <span className="bin-meta-label">{isEn ? 'Data status' : 'Trạng thái dữ liệu'}</span>
             <span className="bin-meta-val">
               {isLive
-                ? (isEn ? 'Fresh (<15s)' : 'Tươi mới (<15s)')
-                : (isEn ? 'Stale / Offline' : 'Cũ / Ngoại tuyến')}
+                ? (isEn ? 'Updating' : 'Đang cập nhật')
+                : (isEn ? 'No fresh reading' : 'Chưa có số đo mới')}
             </span>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function SmartBinDashboard() {
         <div className="bin-kpi-card live-device-card">
           <div className="bin-kpi-header">
             <span className="bin-kpi-label">{isEn ? 'Trash Fill Level' : 'Mức đầy rác'}</span>
-            <span className={`bin-kpi-icon ${isMeasurementValid ? (fillPercent >= 80 ? 'icon-danger' : 'icon-success') : 'icon-warning'}`}>
+            <span className={`bin-kpi-icon ${isMeasurementValid ? (fillPercent >= 85 ? 'icon-danger' : 'icon-success') : 'icon-warning'}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
               </svg>
@@ -100,14 +100,14 @@ export default function SmartBinDashboard() {
           <div className="bin-kpi-body">
             <div className="bin-kpi-value">
               {isMeasurementValid && fillPercent !== null
-                ? `${Math.round(fillPercent)}%`
+                ? `${Number(fillPercent.toFixed(2))}%`
                 : (isLive ? (isEn ? 'Unreadable' : 'Không đọc được') : (isEn ? 'Offline' : 'Mất tín hiệu'))}
             </div>
             <p className="bin-kpi-hint">
               {!isLive
                 ? (isEn ? 'Last known state (Offline)' : 'Trạng thái cuối (Ngoại tuyến)')
                 : (isMeasurementValid
-                    ? (fillPercent >= 80 ? (isEn ? 'Bin Full (>=80%)' : 'Thùng đầy (>=80%)') : (isEn ? 'Normal capacity' : 'Sức chứa an toàn'))
+                    ? (fillPercent >= 85 ? (isEn ? 'Bin Full (>=85%)' : 'Thùng đầy (>=85%)') : (isEn ? 'Normal capacity' : 'Sức chứa an toàn'))
                     : (isEn ? 'Check HC-SR04 echo wiring' : 'Mất tín hiệu cảm biến siêu âm'))}
             </p>
           </div>
@@ -127,7 +127,7 @@ export default function SmartBinDashboard() {
           <div className="bin-kpi-body">
             <div className="bin-kpi-value">
               {sensorOk && distanceCm !== null && distanceCm >= 0
-                ? `${distanceCm.toFixed(1)} cm`
+                ? `${distanceCm.toFixed(2)} cm`
                 : '-- cm'}
             </div>
             <p className="bin-kpi-hint">
@@ -140,48 +140,6 @@ export default function SmartBinDashboard() {
           </div>
         </div>
 
-        {/* KPI 3: Trạng thái nắp */}
-        <div className="bin-kpi-card live-device-card">
-          <div className="bin-kpi-header">
-            <span className="bin-kpi-label">{isEn ? 'Lid State' : 'Trạng thái nắp'}</span>
-            <span className={`bin-kpi-icon ${lidOpen ? 'icon-warning' : 'icon-success'}`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
-            </span>
-          </div>
-          <div className="bin-kpi-body">
-            <div className="bin-kpi-value">
-              {lidOpen === null
-                ? (isEn ? 'Unknown' : 'Chưa rõ')
-                : (lidOpen ? (isEn ? 'Open' : 'Đang mở') : (isEn ? 'Closed' : 'Đang đóng'))}
-            </div>
-            <p className="bin-kpi-hint">
-              {isLive ? (isEn ? 'Servo actuator feedback' : 'Vị trí góc servo nắp thùng') : (isEn ? 'Last known state (Offline)' : 'Trạng thái cuối (Ngoại tuyến)')}
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 4: Chế độ hoạt động */}
-        <div className="bin-kpi-card live-device-card">
-          <div className="bin-kpi-header">
-            <span className="bin-kpi-label">{isEn ? 'Operating Mode' : 'Chế độ hoạt động'}</span>
-            <span className="bin-kpi-icon icon-info">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </span>
-          </div>
-          <div className="bin-kpi-body">
-            <div className="bin-kpi-value" style={{ textTransform: 'uppercase' }}>
-              {mode}
-            </div>
-            <p className="bin-kpi-hint">
-              {isLive ? (isEn ? 'Auto / Forced Open / Forced Closed' : 'Tự động / Mở cố định / Đóng cố định') : (isEn ? 'Last known mode (Offline)' : 'Chế độ cuối (Ngoại tuyến)')}
-            </p>
-          </div>
-        </div>
       </section>
 
       {/* 3. Visualizer + Thông tin vận hành */}
@@ -193,8 +151,6 @@ export default function SmartBinDashboard() {
             distanceCm={distanceCm}
             fillPercent={fillPercent}
             isMeasurementValid={isMeasurementValid}
-            lidOpen={lidOpen}
-            mode={mode}
             ageSeconds={ageSeconds}
           />
         </div>
@@ -209,8 +165,8 @@ export default function SmartBinDashboard() {
                 <strong>{isEn ? 'Fill Calibration (30cm to 5cm):' : 'Hiệu chuẩn Mức rác (30cm - 5cm):'}</strong>
                 <span>
                   {isEn
-                    ? ' 30cm indicates empty bin (0%), 5cm indicates 100% capacity. When fill level exceeds 80%, hardware triggers full alert.'
-                    : ' 30cm tương ứng thùng rác trống (0%), 5cm tương ứng đầy 100%. Khi vượt quá 80%, đèn LED đỏ trên thùng bật và nắp tự mở ở chế độ tự động.'}
+                    ? ' 30cm indicates empty bin (0%), 5cm indicates 100% capacity. At 85% or higher, the dashboard shows a full-bin alert.'
+                    : ' 30cm tương ứng thùng rác trống (0%), 5cm tương ứng đầy 100%. Từ mức 85% trở lên, trang hiển thị cảnh báo thùng đầy.'}
                 </span>
               </li>
               <li>

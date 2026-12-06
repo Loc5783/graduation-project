@@ -76,6 +76,7 @@ export default function BinTimelineChart({ timeline = [] }) {
   const options = useMemo(() => {
     return {
       responsive: true,
+      animation: false,
       maintainAspectRatio: false,
       interaction: {
         mode: 'index',
@@ -98,7 +99,7 @@ export default function BinTimelineChart({ timeline = [] }) {
               if (val === null || val === undefined) {
                 return `${isEn ? 'Fill Level' : 'Mức đầy'}: ${isEn ? 'Unreadable / Offline' : 'Không đọc được / Mất tín hiệu'}`;
               }
-              return `${isEn ? 'Fill Level' : 'Mức đầy'}: ${Math.round(val)}%`;
+              return `${isEn ? 'Fill Level' : 'Mức đầy'}: ${Number(val.toFixed(2))}%`;
             }
           }
         }

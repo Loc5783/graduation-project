@@ -3,7 +3,8 @@ import { useAuthContext } from './AuthContext.jsx';
 import { apiRequest, isPreviewMode } from '../services/authService.js';
 
 const EMPTY = { devices: [], loading: false, error: false, receivedAt: null };
-const POLL_MS = 2000;
+const POLL_MS = 1000;
+function sameReading(a,b) { return a && a.sampleAt === b.sampleAt && JSON.stringify(a.data) === JSON.stringify(b.data); }
 export const LiveDeviceContext = createContext({ ...EMPTY, refresh: () => {} });
 export const useLiveDevices = () => useContext(LiveDeviceContext);
 
@@ -38,7 +39,7 @@ export function LiveDeviceProvider({ children }) {
           (d.data === null || (typeof d.data === 'object' && !Array.isArray(d.data))))) {
           setSnapshot(prev => ({ ...prev, loading: false, error: true }));
         } else {
-          setSnapshot({ userId, devices, receivedAt: Date.now(), loading: false, error: false });
+          setSnapshot(prev => ({ userId, devices: devices.map(d => {const old=prev.userId===userId ? prev.devices.find(x=>x.id===d.id) : null; return sameReading(old,d) ? {...d,data:old.data} : d;}), receivedAt: Date.now(), loading: false, error: false }));
         }
       } catch {
         if (active) setSnapshot(prev => ({ ...prev, loading: false, error: true }));
@@ -70,7 +71,7 @@ export function LiveDeviceProvider({ children }) {
   const elapsed = current.receivedAt ? Math.max(0, (now - current.receivedAt) / 1000) : 0;
   const devices = current.devices.map(d => ({ ...d,
     brokerConnected: !current.error && elapsed < 15 && d.brokerConnected,
-    ageSeconds: d.ageSeconds === null ? null : d.ageSeconds + elapsed,
+    ageSeconds: d.ageSeconds === null ? null : Number((d.ageSeconds + elapsed).toFixed(2)),
     fresh: !current.error && d.fresh && d.ageSeconds !== null && d.ageSeconds + elapsed < 15
   }));
   return <LiveDeviceContext.Provider value={{ ...current, devices, refresh }}>{children}</LiveDeviceContext.Provider>;

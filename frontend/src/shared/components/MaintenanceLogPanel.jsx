@@ -20,11 +20,15 @@ export default function MaintenanceLogPanel({ deviceId }) {
 
   // Form states
   const [techName, setTechName] = useState('');
-  const [techEmail, setTechEmail] = useState('');
   const [issueDesc, setIssueDesc] = useState('');
-  const [durationHours, setDurationHours] = useState('24');
+  const [scheduledStart, setScheduledStart] = useState('');
+  const [scheduledEnd, setScheduledEnd] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
+  const [resolution, setResolution] = useState(null);
+  const [resolutionNotes, setResolutionNotes] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
+  const [resolving, setResolving] = useState(false);
 
   const loadRecords = useCallback(async () => {
     try {
@@ -61,24 +65,28 @@ export default function MaintenanceLogPanel({ deviceId }) {
   const handleCreateRecord = async (e) => {
     e.preventDefault();
     setFormError(null);
-    if (!techName.trim() || !issueDesc.trim()) {
-      setFormError(isEn ? 'Please fill in technician name and issue description.' : 'Vui lòng điền tên kỹ thuật viên và lý do bảo trì.');
+    if (issueDesc.trim().length < 5) {
+      setFormError(isEn ? 'Describe the issue in at least 5 characters.' : 'Vui lòng mô tả nội dung cần xử lý (ít nhất 5 ký tự).');
       return;
     }
     try {
       setSubmitting(true);
+      if (!scheduledStart || !scheduledEnd || new Date(scheduledEnd) <= new Date(scheduledStart)) {
+        setFormError(isEn ? 'Choose a valid planned period.' : 'Chọn thời gian bắt đầu và kết thúc dự kiến hợp lệ.');
+        return;
+      }
       const res = await createMaintenanceRecord(deviceId, {
-        technicianName: techName.trim(),
-        technicianEmail: techEmail.trim() || undefined,
+        technicianName: techName.trim() || 'Chủ nhà',
         issueDescription: issueDesc.trim(),
-        durationHours: Number(durationHours) || 24
+        scheduledStart: new Date(scheduledStart).toISOString(),
+        scheduledEnd: new Date(scheduledEnd).toISOString()
       });
       if (res.success) {
         setShowCreateModal(false);
         setTechName('');
-        setTechEmail('');
         setIssueDesc('');
-        setDurationHours('24');
+        setScheduledStart('');
+        setScheduledEnd('');
         loadRecords();
       } else {
         setFormError(res.message || (isEn ? 'Error creating ticket' : 'Lỗi tạo phiếu'));
@@ -103,22 +111,31 @@ export default function MaintenanceLogPanel({ deviceId }) {
     }
   };
 
-  const handleResolve = async (recordId, isResolved) => {
-    const notes = window.prompt(
-      isEn
-        ? `Enter notes for marking ${isResolved ? 'Resolved' : 'Unresolved'}:`
-        : `Nhập ghi chú xác nhận ${isResolved ? 'Đã hết lỗi' : 'Chưa hết lỗi'}:`
-    );
-    if (notes === null) return;
+  const handleResolve = async (e) => {
+    e.preventDefault();
+    if (!resolution) return;
+    if (!resolution.isResolved && !resolutionNotes.trim()) {
+      setFormError(isEn ? 'Enter why the issue remains.' : 'Vui lòng ghi lý do chưa hết lỗi.');
+      return;
+    }
+    setResolving(true);
+    setFormError(null);
     try {
-      const res = await resolveMaintenanceRecord(deviceId, recordId, isResolved, notes);
+      const res = await resolveMaintenanceRecord(deviceId, resolution.recordId, resolution.isResolved, resolutionNotes.trim());
       if (res.success) {
-        loadRecords();
+        setResolution(null);
+        setResolutionNotes('');
+        setActionMessage(resolution.isResolved
+          ? (isEn ? 'Repair confirmed.' : 'Đã xác nhận hết lỗi.')
+          : (isEn ? 'Ticket returned to In Progress.' : 'Phiếu đã trở lại trạng thái Đang xử lý.'));
+        await loadRecords();
       } else {
-        alert(res.message || (isEn ? 'Error confirming status' : 'Lỗi xác nhận'));
+        setFormError(res.message || (isEn ? 'Could not confirm the result.' : 'Không xác nhận được kết quả.'));
       }
     } catch (err) {
-      alert(err.message);
+      setFormError(err.message || (isEn ? 'Connection error.' : 'Lỗi kết nối.'));
+    } finally {
+      setResolving(false);
     }
   };
 
@@ -137,8 +154,8 @@ export default function MaintenanceLogPanel({ deviceId }) {
           <h4 className="maintenance-title">{isEn ? 'Device Maintenance Log' : 'Sổ Bảo Trì & Sửa Chữa'}</h4>
           <p className="maintenance-desc">
             {isEn
-              ? 'Track repair sessions, technician access permissions, and resolution verification.'
-              : 'Theo dõi các đợt sửa chữa, cấp quyền thợ kỹ thuật và xác nhận kết quả.'}
+              ? 'Record issues, track work and confirm repair results.'
+              : 'Chủ nhà ghi nhận sự cố, theo dõi việc xử lý và xác nhận kết quả sửa chữa.'}
           </p>
         </div>
         {isOwner && (
@@ -154,13 +171,14 @@ export default function MaintenanceLogPanel({ deviceId }) {
       </div>
 
       {error && <div className="maintenance-error" role="alert">⚠️ {error}</div>}
+      {actionMessage && <div className="maintenance-action-message" role="status">{actionMessage}</div>}
 
       {records.length > 0 ? (
         <div className="maintenance-table-container">
           <table className="maintenance-table">
             <thead>
               <tr>
-                <th>{isEn ? 'Technician' : 'Kỹ thuật viên'}</th>
+                <th>{isEn ? 'Performed by' : 'Người thực hiện'}</th>
                 <th>{isEn ? 'Issue / Description' : 'Lý do / Nội dung'}</th>
                 <th>{isEn ? 'Time Window' : 'Thời gian'}</th>
                 <th>{isEn ? 'Status' : 'Trạng thái'}</th>
@@ -174,27 +192,24 @@ export default function MaintenanceLogPanel({ deviceId }) {
                   <tr key={r._id || r.id} className={isUnderMaintenance ? 'row-in-progress' : ''}>
                     <td>
                       <strong>{r.technicianName}</strong>
-                      {r.technicianEmail && <span className="tech-email">{r.technicianEmail}</span>}
-                    </td>
+                                          </td>
                     <td>
                       <span className="issue-text">{r.issueDescription}</span>
-                      {r.resolutionNotes && (
+                      {r.ownerResolutionNotes && (
                         <span className="resolution-notes-tag">
-                          📝 {isEn ? 'Notes:' : 'Ghi chú:'} {r.resolutionNotes}
+                          📝 {isEn ? 'Notes:' : 'Ghi chú:'} {r.ownerResolutionNotes}
                         </span>
                       )}
                     </td>
                     <td className="time-col">
-                      <div>{new Date(r.scheduledStart).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}</div>
-                      <small className="time-sub">
-                        {new Date(r.scheduledStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -{' '}
-                        {new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </small>
+                      <div>{new Date(r.scheduledStart).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</div>
+                      {r.scheduledEnd && <div>→ {new Date(r.scheduledEnd).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</div>}
+
                     </td>
                     <td>
                       <span className={`status-pill status-${(r.status || '').toLowerCase()}`}>
                         {r.status === 'SCHEDULED'
-                          ? (isEn ? 'Scheduled' : 'Đã lên lịch')
+                          ? (isEn ? 'Pending' : 'Chờ xử lý')
                           : r.status === 'IN_PROGRESS'
                           ? (isEn ? 'In Progress' : 'Đang xử lý')
                           : r.status === 'COMPLETED'
@@ -243,14 +258,14 @@ export default function MaintenanceLogPanel({ deviceId }) {
                               <button
                                 type="button"
                                 className="btn btn-success btn-xs"
-                                onClick={() => handleResolve(r._id || r.id, true)}
+                                onClick={() => { setResolution({ recordId: r._id || r.id, isResolved: true }); setResolutionNotes(''); setFormError(null); }}
                               >
                                 ✓ {isEn ? 'Fixed' : 'Đã hết lỗi'}
                               </button>
                               <button
                                 type="button"
                                 className="btn btn-warning btn-xs"
-                                onClick={() => handleResolve(r._id || r.id, false)}
+                                onClick={() => { setResolution({ recordId: r._id || r.id, isResolved: false }); setResolutionNotes(''); setFormError(null); }}
                               >
                                 ✕ {isEn ? 'Not fixed' : 'Chưa hết lỗi'}
                               </button>
@@ -270,6 +285,30 @@ export default function MaintenanceLogPanel({ deviceId }) {
           {isEn
             ? 'No maintenance or repair records for this device.'
             : 'Chưa có nhật ký bảo trì hoặc sửa chữa nào cho thiết bị này.'}
+        </div>
+      )}
+
+      {resolution && (
+        <div className="maintenance-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="maintenance-resolution-title">
+          <div className="maintenance-modal">
+            <div className="modal-header">
+              <h4 id="maintenance-resolution-title">{resolution.isResolved ? (isEn ? 'Confirm issue resolved' : 'Xác nhận đã hết lỗi') : (isEn ? 'Issue still present' : 'Xác nhận chưa hết lỗi')}</h4>
+              <button type="button" className="close-btn" onClick={() => setResolution(null)} aria-label={isEn ? 'Close' : 'Đóng'}>✕</button>
+            </div>
+            <form onSubmit={handleResolve}>
+              <div className="modal-body">
+                {formError && <div className="form-error-banner" role="alert">{formError}</div>}
+                <div className="form-field">
+                  <label htmlFor="resolution-notes">{isEn ? 'Result notes' : 'Ghi chú kết quả'}{!resolution.isResolved && ' *'}</label>
+                  <textarea id="resolution-notes" rows={3} required={!resolution.isResolved} value={resolutionNotes} onChange={(e) => setResolutionNotes(e.target.value)} />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setResolution(null)}>{isEn ? 'Cancel' : 'Hủy'}</button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={resolving}>{resolving ? (isEn ? 'Saving…' : 'Đang lưu…') : (isEn ? 'Confirm' : 'Xác nhận')}</button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -298,39 +337,15 @@ export default function MaintenanceLogPanel({ deviceId }) {
               <div className="modal-body">
                 {formError && <div className="form-error-banner" role="alert">{formError}</div>}
                 <div className="form-field">
-                  <label htmlFor="tech-name-input">{isEn ? 'Technician Name:' : 'Tên kỹ thuật viên / Thợ:'}</label>
+                  <label htmlFor="tech-name-input">{isEn ? 'Performed by (optional):' : 'Người thực hiện (tùy chọn):'}</label>
                   <input
                     id="tech-name-input"
                     type="text"
-                    required
+                    maxLength={100}
                     value={techName}
                     onChange={(e) => setTechName(e.target.value)}
-                    placeholder={isEn ? 'e.g. Nguyen Van B' : 'Ví dụ: Nguyễn Văn B'}
+                    placeholder={isEn ? 'Leave blank for homeowner' : 'Để trống nếu chủ nhà tự làm'}
                   />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="tech-email-input">{isEn ? 'Technician Email (optional for app access):' : 'Email kỹ thuật viên (tùy chọn để cấp quyền app):'}</label>
-                  <input
-                    id="tech-email-input"
-                    type="email"
-                    value={techEmail}
-                    onChange={(e) => setTechEmail(e.target.value)}
-                    placeholder="technician@example.com"
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="tech-duration-select">{isEn ? 'Access Duration:' : 'Thời hạn cấp quyền truy cập:'}</label>
-                  <select
-                    id="tech-duration-select"
-                    value={durationHours}
-                    onChange={(e) => setDurationHours(e.target.value)}
-                  >
-                    <option value="4">4 {isEn ? 'hours' : 'tiếng'}</option>
-                    <option value="12">12 {isEn ? 'hours' : 'tiếng'}</option>
-                    <option value="24">24 {isEn ? 'hours (1 day)' : 'tiếng (1 ngày)'}</option>
-                    <option value="48">48 {isEn ? 'hours (2 days)' : 'tiếng (2 ngày)'}</option>
-                    <option value="72">72 {isEn ? 'hours (3 days)' : 'tiếng (3 ngày)'}</option>
-                  </select>
                 </div>
                 <div className="form-field">
                   <label htmlFor="tech-desc-input">{isEn ? 'Issue / Repair Reason:' : 'Lý do / Nội dung cần sửa chữa:'}</label>
@@ -343,11 +358,15 @@ export default function MaintenanceLogPanel({ deviceId }) {
                     placeholder={isEn ? 'Describe problem or replacement work…' : 'Mô tả hiện tượng lỗi, kiểm tra cảm biến hoặc thay linh kiện…'}
                   />
                 </div>
-                <p className="privacy-safety-note">
-                  🛡️ {isEn
-                    ? 'Technician will only receive minimum required access during maintenance. Hardware control, renaming, and sharing remain restricted.'
-                    : 'Kỹ thuật viên chỉ được cấp quyền xem dữ liệu đo tối thiểu trong thời hạn đã chọn. Không được quyền điều khiển, đổi tên hoặc chia sẻ thiết bị.'}
-                </p>
+                <div className="form-field">
+                  <label htmlFor="maintenance-start">{isEn ? 'Planned start' : 'Bắt đầu dự kiến'}</label>
+                  <input id="maintenance-start" type="datetime-local" required value={scheduledStart} onChange={(e) => setScheduledStart(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="maintenance-end">{isEn ? 'Estimated finish' : 'Kết thúc dự kiến'}</label>
+                  <input id="maintenance-end" type="datetime-local" required value={scheduledEnd} min={scheduledStart} onChange={(e) => setScheduledEnd(e.target.value)} />
+                </div>
+                <p className="privacy-safety-note">{isEn ? 'While the ticket is In Progress, sensor readings continue but new server alerts for this device are paused until you finish or cancel.' : 'Khi phiếu ở trạng thái Đang xử lý, số đo vẫn cập nhật nhưng cảnh báo mới từ máy chủ cho thiết bị này tạm dừng đến khi Kết thúc hoặc Hủy.'}</p>
               </div>
               <div className="modal-footer">
                 <button

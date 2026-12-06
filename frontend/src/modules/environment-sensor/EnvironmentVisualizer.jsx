@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 
 export default function EnvironmentVisualizer({
@@ -73,7 +74,7 @@ export default function EnvironmentVisualizer({
 
         {isLive && ageSeconds !== null && (
           <span className="env-viz-age">
-            {isEn ? `${ageSeconds}s ago` : `${ageSeconds}s trước`}
+            {isEn ? `${Number(ageSeconds.toFixed(2))}s ago` : `${Number(ageSeconds.toFixed(2))}s trước`}
           </span>
         )}
       </div>
@@ -88,8 +89,8 @@ export default function EnvironmentVisualizer({
           </svg>
           <span>
             {isDanger
-              ? (isEn ? `DANGER: Gas ADC ${gasRaw} exceeded danger threshold (>=2200). Buzzer continuously sounding!` : `BÁO ĐỘNG ĐỎ: Gas ${gasRaw} ADC vượt ngưỡng nguy hiểm (>=2200). Còi đang kêu liên tục!`)
-              : (isEn ? `WARNING: Gas ADC ${gasRaw} exceeded the warning threshold. Buzzer pulsing.` : `CẢNH BÁO: Gas ${gasRaw} ADC vượt ngưỡng cảnh báo. Còi ngắt quãng.`)}
+              ? (isEn ? `DANGER: Gas ADC ${formatMeasurement(gasRaw, isEn)} exceeded danger threshold (>=2200). Buzzer continuously sounding!` : `BÁO ĐỘNG ĐỎ: Gas ${formatMeasurement(gasRaw, isEn)} ADC vượt ngưỡng nguy hiểm (>=2200). Còi đang kêu liên tục!`)
+              : (isEn ? `WARNING: Gas ADC ${formatMeasurement(gasRaw, isEn)} exceeded the warning threshold. Buzzer pulsing.` : `CẢNH BÁO: Gas ${formatMeasurement(gasRaw, isEn)} ADC vượt ngưỡng cảnh báo. Còi ngắt quãng.`)}
           </span>
         </div>
       )}

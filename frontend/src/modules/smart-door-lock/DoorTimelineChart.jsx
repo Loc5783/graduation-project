@@ -92,6 +92,7 @@ export default function DoorTimelineChart({ timeline = [] }) {
   const options = useMemo(() => {
     return {
       responsive: true,
+      animation: false,
       maintainAspectRatio: false,
       interaction: {
         mode: 'index',

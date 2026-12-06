@@ -14,6 +14,7 @@ const AI_STATE = {
 };
 // Trạng thái gạt tạm thời được giữ tối đa chừng này nếu thiết bị chưa xác nhận.
 const OPTIMISTIC_MS = 5000;
+const formatNumber = (value, en) => Number.isFinite(value) ? new Intl.NumberFormat(en ? 'en-US' : 'vi-VN', {maximumFractionDigits: 2}).format(value) : '—';
 
 function useCommand(deviceId, en, refresh) {
   const [pending, setPending] = useState(null);
@@ -148,8 +149,8 @@ function FanBody({ data, send, pending, en }) {
       <dl className="hc-list">
         <Row label={en ? 'Fan' : 'Quạt'}><strong className={data.on ? 'hc-on' : ''}>{data.on ? (en ? 'Running' : 'Đang chạy') : (en ? 'Stopped' : 'Đang tắt')}</strong></Row>
         <Row label={en ? 'Reason' : 'Lý do'}>{reason}</Row>
-        <Row label={en ? 'Kitchen gas (ADC)' : 'Gas bếp (ADC)'}>{data.gasRaw ?? '—'}</Row>
-        <Row label={en ? 'Kitchen temperature' : 'Nhiệt độ bếp'}>{typeof data.temperature === 'number' ? `${data.temperature} °C` : '—'}</Row>
+        <Row label={en ? 'Kitchen gas (ADC)' : 'Gas bếp (ADC)'}>{formatNumber(data.gasRaw, en)}</Row>
+        <Row label={en ? 'Kitchen temperature' : 'Nhiệt độ bếp'}>{typeof data.temperature === 'number' ? `${formatNumber(data.temperature, en)} °C` : '—'}</Row>
       </dl>
       <div className="hc-actions" role="group" aria-label={en ? 'Fan mode' : 'Chế độ quạt'}>
         {modes.map(([cmd, label]) => (
@@ -167,7 +168,7 @@ function AiNhaBody({ data, send, pending, en }) {
     <>
       <dl className="hc-list">
         <Row label={en ? 'State' : 'Trạng thái'}><strong>{AI_STATE[data.state]?.[en ? 1 : 0] || data.state || '—'}</strong></Row>
-        <Row label={en ? 'Noise floor' : 'Mức ồn nền'}>{data.noiseFloor ?? '—'}</Row>
+        <Row label={en ? 'Noise floor' : 'Mức ồn nền'}>{formatNumber(data.noiseFloor, en)}</Row>
       </dl>
       <p className="hc-hint">{en ? 'Play a test tone on the speaker:' : 'Phát thử âm báo trên loa:'}</p>
       <div className="hc-actions">
@@ -208,15 +209,15 @@ function DoorBody({ data, send, pending, en }) {
 }
 
 function BinBody({ data, en }) {
-  const pct = typeof data.fillPercent === 'number' ? Math.round(data.fillPercent) : null;
+  const pct = typeof data.fillPercent === 'number' ? Number(data.fillPercent.toFixed(2)) : null;
   const LEVEL = { low: ['Ít rác', 'Low'], medium: ['Vừa', 'Medium'], full: ['Đầy', 'Full'], error: ['Lỗi cảm biến', 'Sensor error'] };
-  const full = data.full === true || data.level === 'full';
+  const full = Number.isFinite(data.fillPercent) ? data.fillPercent >= 85 : data.full === true || data.level === 'full';
   return (
     <>
       <dl className="hc-list">
-        <Row label={en ? 'Fill level' : 'Mức rác'}><strong className={full ? 'hc-warn' : ''}>{pct === null ? '—' : `${pct}%`}</strong></Row>
+        <Row label={en ? 'Fill level' : 'Mức rác'}><strong className={full ? 'hc-warn' : ''}>{pct === null ? '—' : `${formatNumber(pct, en)}%`}</strong></Row>
         <Row label={en ? 'Status' : 'Trạng thái'}>{LEVEL[data.level]?.[en ? 1 : 0] || '—'}</Row>
-        {typeof data.distanceCm === 'number' && data.distanceCm >= 0 && <Row label={en ? 'Distance' : 'Khoảng cách'}>{data.distanceCm} cm</Row>}
+        {typeof data.distanceCm === 'number' && data.distanceCm >= 0 && <Row label={en ? 'Distance' : 'Khoảng cách'}>{formatNumber(data.distanceCm, en)} cm</Row>}
       </dl>
       {full && <p className="hc-hint hc-warn"><strong>{en ? 'The bin is full. Please empty it.' : 'Thùng rác đã đầy. Hãy đổ rác.'}</strong></p>}
       {data.sensorOk === false && <p className="hc-hint hc-warn">{en ? 'Distance sensor error: check the HC-SR04 wiring.' : 'Lỗi cảm biến khoảng cách: kiểm tra dây HC-SR04.'}</p>}

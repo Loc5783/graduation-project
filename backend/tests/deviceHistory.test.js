@@ -1,3 +1,4 @@
+import MaintenanceRecord from '../src/models/MaintenanceRecord.js';
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -113,6 +114,21 @@ describe('durable device observations', () => {
 
     const alert = await Notification.findOne({ userId: owner._id, eventCode: 'DEVICE_ALERT' });
     expect(alert.params).toMatchObject({ deviceId: 'window-sensor', alertKind: 'WINDOW_ALARM' });
+  });
+
+  it('keeps real readings during maintenance and resumes alerts on completion', async () => {
+    const owner = await User.create({ name: 'Maintenance Owner', email: 'maintenance.owner@example.com', passwordHash: 'test-hash', role: 'member' });
+    await RegisteredDevice.create({ code: 'CBCC01', deviceId: 'window-sensor', claimSecretHash: await hashPairingSecret('pairing-secret-window-1234'), ownerUserId: owner._id, ownershipEpoch: 1, claimedAt: new Date(Date.now() - 60000) });
+    const record = await MaintenanceRecord.create({ deviceId: 'window-sensor', ownerUserId: owner._id, ownershipEpoch: 1, technicianName: 'Chủ nhà', issueDescription: 'Kiểm tra cảm biến', status: 'IN_PROGRESS', expiresAt: null });
+    const fetchImpl = async () => ({ ok: true, text: async () => JSON.stringify({ 'window-sensor': { brokerConnected: true, fresh: true, telemetryAgeSeconds: 1, telemetry: { doorOpen: true, alarm: true } } }) });
+    const observer = createDeviceObserver({ fetchImpl });
+    expect(await observer.poll()).toBe(true);
+    expect(await DeviceObservation.countDocuments({ deviceId: 'window-sensor' })).toBe(1);
+    expect(await Notification.countDocuments({ userId: owner._id })).toBe(0);
+    record.status = 'COMPLETED'; await record.save();
+    expect(await observer.poll()).toBe(true);
+    expect(await Notification.countDocuments({ userId: owner._id, eventCode: 'DEVICE_ALERT' })).toBe(1);
+    await MaintenanceRecord.deleteOne({ _id: record._id });
   });
 
   it('never records or alerts on simulator data, then records the real device normally', async () => {

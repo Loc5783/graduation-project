@@ -54,7 +54,7 @@ export default function WindowSensorDashboard() {
           <div>
             <h2 className="dashboard-title">{en ? 'Window Sensor' : 'Cảm biến Cửa sổ'}</h2>
             <p className="dashboard-subtitle">
-              {en ? 'Physical MC-38 Reed Switch & PIR Motion Telemetry' : 'Dữ liệu thực tế từ tiếp điểm từ MC-38 & cảm biến chuyển động PIR'}
+              {en ? 'Latest MC-38 and motion readings' : 'Bản tin gần nhất từ tiếp điểm MC-38 và cảm biến chuyển động'}
             </p>
           </div>
         </div>

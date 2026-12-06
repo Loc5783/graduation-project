@@ -69,6 +69,7 @@ export function createDeviceHub({
     if (HOME_CHECK_DEVICES.has(deviceId)) state.homeCheckSource = homeSources.get(deviceId) || 'empty';
     for (const [kind, item] of Object.entries(messages)) {
       state[kind] = item.payload;
+      state[`${kind}ReceivedAt`] = item.receivedAt;
       state[`${kind}AgeSeconds`] = Math.round((at - item.receivedAt) / 100) / 10;
     }
     const telemetry = messages.telemetry;

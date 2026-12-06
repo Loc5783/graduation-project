@@ -371,7 +371,7 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
   // PHẦN 5: CHIA SẺ THEO NHU CẦU & SỔ BẢO TRÌ
   // -------------------------------------------------------------
   describe('Phần 5: Chia sẻ theo nhu cầu & Sổ bảo trì', () => {
-    it('5.1. Chủ sở hữu tạo lượt bảo trì kèm thời hạn cho thợ; ghi nhận nhật ký', async () => {
+    it('5.1. Chủ sở hữu tạo lịch bảo trì không cấp quyền thợ', async () => {
       const dev = await RegisteredDevice.create({
         code: 'PLUG01',
         deviceId: 'smart-plug',
@@ -388,19 +388,21 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
           technicianName: 'Nguyễn Văn Thợ',
           technicianEmail: 'tech@example.com',
           issueDescription: 'Kiểm tra rơ-le ổ cắm bị nóng',
-          durationHours: 4
+          scheduledStart: new Date().toISOString(),
+          scheduledEnd: new Date(Date.now() + 4 * 3600000).toISOString()
         });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.data.status).toBe('SCHEDULED');
-      expect(res.body.data.expiresAt).toBeDefined();
+      expect(res.body.data.expiresAt).toBeNull();
+      expect(res.body.data.allowedScopes).toEqual([]);
 
       const log = await ActivityLog.findOne({ action: 'DEVICE_MAINTENANCE_CREATED' });
       expect(log).toBeDefined();
     });
 
-    it('5.2. Thợ được gán cập nhật trạng thái; Chủ sở hữu đánh giá Đã hết lỗi', async () => {
+    it('5.2. Chỉ chủ sở hữu cập nhật và xác nhận kết quả', async () => {
       const dev = await RegisteredDevice.create({
         code: 'BIN003',
         deviceId: 'smart-bin',
@@ -428,8 +430,11 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
         .set('Origin', ORIGIN)
         .send({ status: 'COMPLETED', technicianNotes: 'Đã thay bánh răng servo' });
 
-      expect(techUpdate.status).toBe(200);
-      expect(techUpdate.body.data.status).toBe('COMPLETED');
+      expect(techUpdate.status).toBe(403);
+      const ownerUpdate = await request(app)
+        .patch(`/api/my-devices/${dev.deviceId}/maintenance/${rec._id}/status`)
+        .set('Cookie', cookieA).set('Origin', ORIGIN).send({ status: 'COMPLETED' });
+      expect(ownerUpdate.status).toBe(200);
 
       // Chủ sở hữu đánh giá Đã hết lỗi
       const resolveRes = await request(app)
@@ -474,8 +479,8 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
       });
 
       const before = await getDeviceAccess(userTech._id, dev.deviceId, 'history');
-      expect(before.role).toBe('technician');
-      expect(before.canView).toBe(true);
+      expect(before.role).toBeNull();
+      expect(before.canView).toBe(false);
       expect(await isDeviceUnderMaintenance(dev.deviceId)).toBe(true);
 
       // Thiết bị chuyển sang chủ B ở epoch mới (không đi qua luồng unclaim — kiểm tra lớp bảo vệ epoch)
@@ -496,7 +501,7 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
         .set('Origin', ORIGIN)
         .send({ status: 'COMPLETED' });
       expect(techUpdate.status).toBe(403);
-      expect(techUpdate.body.code).toBe('MAINTENANCE_OWNERSHIP_EXPIRED');
+      expect(techUpdate.body.code).toBe('FORBIDDEN');
 
       const oldOwnerResolve = await request(app)
         .patch(`/api/my-devices/${dev.deviceId}/maintenance/${rec._id}/resolve`)
@@ -553,7 +558,7 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
       expect((await getDeviceAccess(userTech._id, dev.deviceId)).canView).toBe(false);
     });
 
-    it('5.5. Giới hạn 7 ngày áp dụng cả khi dùng scheduledEnd; phiếu mới lưu ownershipEpoch hiện tại', async () => {
+    it('5.5. Lịch dự kiến không cấp quyền truy cập; giữ ownershipEpoch hiện tại', async () => {
       const dev = await RegisteredDevice.create({
         code: 'PLUG02',
         deviceId: 'smart-plug',
@@ -574,11 +579,11 @@ describe('Human-Centric Smart Home Features (5 Phân hệ Lấy Con Người Là
         });
 
       const tooLong = await send(new Date(start.getTime() + (168 * 3600 + 1) * 1000));
-      expect(tooLong.status).toBe(400);
-      expect(tooLong.body.code).toBe('INVALID_DURATION');
+      expect(tooLong.status).toBe(201);
+      expect(tooLong.body.data.allowedScopes).toEqual([]);
 
       const yearLong = await send(new Date(start.getTime() + 365 * 24 * 3600 * 1000));
-      expect(yearLong.status).toBe(400);
+      expect(yearLong.status).toBe(201);
 
       const ok = await send(new Date(start.getTime() + 168 * 3600 * 1000));
       expect(ok.status).toBe(201);

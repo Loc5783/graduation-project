@@ -9,9 +9,6 @@ export default function SpeakerCommandGuide() {
       category: isEn ? 'Smart Trash Bin' : 'Thùng rác thông minh',
       icon: '🗑️',
       commands: [
-        { phrase: 'OPEN THE BIN', desc: isEn ? 'Open trash bin lid' : 'Mở nắp thùng rác' },
-        { phrase: 'CLOSE THE BIN', desc: isEn ? 'Close trash bin lid' : 'Đóng nắp thùng rác' },
-        { phrase: 'SET BIN TO AUTOMATIC MODE', desc: isEn ? 'Set lid to auto mode' : 'Chuyển nắp sang tự động' },
         { phrase: 'CHECK THE BIN / BIN STATUS', desc: isEn ? 'Query fill percentage' : 'Hỏi mức đầy thùng rác' }
       ]
     },

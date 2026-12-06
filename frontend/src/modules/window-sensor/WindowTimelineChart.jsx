@@ -105,10 +105,9 @@ export default function WindowTimelineChart({ timeline = [] }) {
   const chartOptions = useMemo(() => {
     return {
       responsive: true,
+      animation: false,
       maintainAspectRatio: false,
-      animation: {
-        duration: 300
-      },
+
       interaction: {
         mode: 'index',
         intersect: false

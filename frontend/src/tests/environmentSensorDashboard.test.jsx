@@ -111,7 +111,7 @@ describe('Environment Sensor Dashboard Tests', () => {
     });
 
     expect(host.textContent).toContain('Cảm biến môi trường & Khí gas');
-    expect(host.textContent).toContain('1450 ADC');
+    expect(host.textContent).toContain('1.450 ADC');
     expect(host.textContent).toContain('28.5°C');
     expect(host.textContent).toContain('55.0%');
     expect(host.textContent).toContain('WARNING');

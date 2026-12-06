@@ -68,34 +68,6 @@ export async function getDeviceAccess(userId, deviceId, requiredScope = null, no
     };
   }
 
-  // Kiểm tra quyền thợ bảo trì trong thời hạn — chỉ với phiếu thuộc lần sở hữu hiện tại
-  if (userId && device?.ownerUserId) {
-    const currentTime = now instanceof Date ? now : new Date(now);
-    const activeMaintenance = await MaintenanceRecord.findOne({
-      ...currentMaintenanceFilter(device),
-      technicianUserId: userId,
-      status: 'IN_PROGRESS',
-      scheduledStart: { $lte: currentTime },
-      expiresAt: { $gt: currentTime }
-    }).lean();
-
-    if (activeMaintenance) {
-      const allowedScopes = Array.isArray(activeMaintenance.allowedScopes) && activeMaintenance.allowedScopes.length > 0
-        ? activeMaintenance.allowedScopes
-        : ['liveTelemetry', 'history', 'privacySummary'];
-
-      const scopeAllowed = !requiredScope || allowedScopes.includes(requiredScope);
-      return {
-        device,
-        canView: scopeAllowed,
-        canControl: false, // Thợ kỹ thuật TUYỆT ĐỐI không có quyền điều khiển thiết bị
-        role: 'technician',
-        allowedScopes,
-        maintenanceRecordId: activeMaintenance._id
-      };
-    }
-  }
-
   return {
     device,
     canView: false,
@@ -112,25 +84,6 @@ export async function getAccessibleDeviceIds(userId, now = new Date()) {
   }).select('deviceId').lean();
   const ids = new Set(docs.map((d) => d.deviceId));
 
-  // Bổ sung các thiết bị đang trong lượt bảo trì còn hạn của thợ
-  const currentTime = now instanceof Date ? now : new Date(now);
-  const maintenanceDocs = await MaintenanceRecord.find({
-    technicianUserId: userId,
-    status: 'IN_PROGRESS',
-    scheduledStart: { $lte: currentTime },
-    expiresAt: { $gt: currentTime }
-  }).select('deviceId ownerUserId ownershipEpoch').lean();
-
-  if (maintenanceDocs.length > 0) {
-    const devices = await RegisteredDevice.find({
-      deviceId: { $in: [...new Set(maintenanceDocs.map((m) => m.deviceId))] }
-    }).select('deviceId ownerUserId ownershipEpoch').lean();
-    const byId = new Map(devices.map((d) => [d.deviceId, d]));
-    for (const m of maintenanceDocs) {
-      if (isMaintenanceRecordCurrent(m, byId.get(m.deviceId))) ids.add(m.deviceId);
-    }
-  }
-
   return ids;
 }
 
@@ -146,8 +99,7 @@ export async function isDeviceUnderMaintenance(deviceId, now = new Date()) {
   const count = await MaintenanceRecord.countDocuments({
     ...currentMaintenanceFilter(device),
     status: 'IN_PROGRESS',
-    scheduledStart: { $lte: currentTime },
-    expiresAt: { $gt: currentTime }
+    $or: [{expiresAt:null},{expiresAt:{$gt:currentTime}}]
   });
   return count > 0;
 }

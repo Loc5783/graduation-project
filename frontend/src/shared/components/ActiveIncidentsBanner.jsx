@@ -223,8 +223,8 @@ export default function ActiveIncidentsBanner() {
                   </ol>
                   <small className="incident-adc-note">
                     {isEn
-                      ? 'Note: MQ-2 sensor measures raw ADC voltage, not calibrated lab ppm. Always prioritize personal safety.'
-                      : 'Lưu ý: Cảm biến MQ-2 đo điện áp ADC thô, chưa hiệu chuẩn thành ppm phòng thí nghiệm. Luôn ưu tiên an toàn thực tế.'}
+                      ? 'Note: MQ-2 provides a raw ADC reading, not calibrated lab ppm. Always prioritize personal safety.'
+                      : 'Lưu ý: Cảm biến MQ-2 cung cấp số đọc ADC thô, chưa hiệu chuẩn thành ppm phòng thí nghiệm. Luôn ưu tiên an toàn thực tế.'}
                   </small>
                 </div>
               )}

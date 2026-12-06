@@ -105,8 +105,8 @@ describe('Smart Trash Bin Dashboard Tests', () => {
     });
 
     expect(host.textContent).toContain('Thùng rác thông minh');
-    expect(host.textContent).toContain('55%');
-    expect(host.textContent).toContain('15.2 cm');
+    expect(host.textContent).toContain('55.4%');
+    expect(host.textContent).toContain('15.20 cm');
     expect(host.textContent).not.toContain('NẮP');
     expect(host.textContent).not.toContain('CHẾ ĐỘ');
   });
@@ -147,7 +147,7 @@ describe('Smart Trash Bin Dashboard Tests', () => {
     });
 
     expect(host.textContent).toContain('Không đọc được');
-    expect(host.textContent).not.toContain('55%');
+    expect(host.textContent).not.toContain('55.4%');
     // Kiểm tra thông báo cảnh báo lỗi xung echo
     expect(host.textContent).toContain('Mất tín hiệu xung siêu âm HC-SR04');
     expect(host.textContent).toContain('Chưa có số đo hợp lệ để tính dung tích');

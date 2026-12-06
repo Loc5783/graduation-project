@@ -91,8 +91,8 @@ export default function SpeakerCommandCharts({ stats = {} }) {
         </h3>
         <p className="speaker-chart-subtitle">
           {isEn
-            ? 'Distribution of recognized commands received by Gateway.'
-            : 'Tỷ lệ nhóm lệnh thoại thực tế được Gateway ghi nhận.'}
+            ? 'Distribution of recorded command groups.'
+            : 'Tỷ lệ nhóm lệnh được ghi nhận trong phiên hiện tại.'}
         </p>
       </div>
 

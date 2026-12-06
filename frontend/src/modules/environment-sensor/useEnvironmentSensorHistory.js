@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useState, useEffect, useRef } from 'react';
 import { useLiveDevices } from '../../context/LiveDeviceContext.jsx';
 import { useAuthContext } from '../../context/AuthContext.jsx';
@@ -183,10 +184,10 @@ export function useEnvironmentSensorHistory() {
           title: 'Bắt đầu phiên quan sát môi trường',
           titleEn: 'Environment observation started',
           detail: liveNow
-            ? `Cảm biến trực tuyến. Mức cảnh báo: ${alertLevelText || 'Chưa xác định'}, Gas: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`
+            ? `Cảm biến trực tuyến. Mức cảnh báo: ${alertLevelText || 'Chưa xác định'}, Gas: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`
             : 'Đang chờ nhận bản tin telemetry đầu tiên từ cảm biến môi trường...',
           detailEn: liveNow
-            ? `Sensor online. Alert level: ${alertLevelText || 'Unknown'}, Gas: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`
+            ? `Sensor online. Alert level: ${alertLevelText || 'Unknown'}, Gas: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`
             : 'Awaiting first telemetry packet from environment sensor...',
           level: liveNow ? 'info' : 'neutral'
         }
@@ -248,8 +249,8 @@ export function useEnvironmentSensorHistory() {
         category: 'connection',
         title: 'Cảm biến môi trường trực tuyến trở lại',
         titleEn: 'Environment sensor reconnected',
-        detail: `Kết nối lại. Mức cảnh báo: ${alertLevelText || 'Chưa xác định'}, Gas: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`,
-        detailEn: `Reconnected. Alert level: ${alertLevelText || 'Unknown'}, Gas: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`,
+        detail: `Kết nối lại. Mức cảnh báo: ${alertLevelText || 'Chưa xác định'}, Gas: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`,
+        detailEn: `Reconnected. Alert level: ${alertLevelText || 'Unknown'}, Gas: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`,
         level: 'info'
       });
     }
@@ -278,8 +279,8 @@ export function useEnvironmentSensorHistory() {
           category: 'alert',
           title: levelNames[lvlNow] || `Chuyển mức: ${lvlNow}`,
           titleEn: levelNamesEn[lvlNow] || `Level changed: ${lvlNow}`,
-          detail: `Firmware phát hiện chuyển dịch mức cảnh báo sang ${alertLevelText || lvlNow}. Gas ADC: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`,
-          detailEn: `Firmware detected alert level transition to ${alertLevelText || lvlNow}. Gas ADC: ${gasRaw !== null ? `${gasRaw} ADC` : '--'}.`,
+          detail: `Firmware phát hiện chuyển dịch mức cảnh báo sang ${alertLevelText || lvlNow}. Gas ADC: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`,
+          detailEn: `Firmware detected alert level transition to ${alertLevelText || lvlNow}. Gas ADC: ${gasRaw !== null ? `${formatMeasurement(gasRaw)} ADC` : '--'}.`,
           level: lvlNow === 3 ? 'danger' : (lvlNow === 2 ? 'warning' : 'info')
         });
       }

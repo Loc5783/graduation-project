@@ -71,6 +71,7 @@ export function normalizeLiveDevices(raw) {
       fresh,
       // Bản tin từ scripts/simulateEspDevices.js: không phải phần cứng thật.
       simulated,
+      sampleAt: Number.isFinite(state?.telemetryReceivedAt) ? state.telemetryReceivedAt : null,
       ageSeconds: typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null,
       data: Object.keys(data).length ? data : null
     };

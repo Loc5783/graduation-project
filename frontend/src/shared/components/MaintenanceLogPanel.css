@@ -310,3 +310,31 @@
     padding: 14px 16px;
   }
 }
+
+/* Kết quả xác nhận cần đọc rõ trên cả nền tối và sáng. */
+.maintenance-panel .resolve-btns-group .btn-success {
+  background: #166534;
+  border-color: #166534;
+  color: #fff;
+}
+.maintenance-panel .resolve-btns-group .btn-success:hover:not(:disabled) {
+  background: #14532d;
+  border-color: #14532d;
+  color: #fff;
+}
+.maintenance-panel .resolve-btns-group .btn-warning {
+  background: #92400e;
+  border-color: #92400e;
+  color: #fff;
+}
+.maintenance-panel .resolve-btns-group .btn-warning:hover:not(:disabled) {
+  background: #78350f;
+  border-color: #78350f;
+  color: #fff;
+}
+.maintenance-panel .resolve-btns-group .btn:focus-visible {
+  outline: 2px solid var(--color-text-main);
+  outline-offset: 2px;
+}
+
+.maintenance-action-message { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--color-success-border); border-radius: 6px; background: var(--color-success-bg); color: var(--color-success); font-size: 13px; }

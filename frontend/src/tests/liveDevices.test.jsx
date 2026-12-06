@@ -23,9 +23,9 @@ describe('Real telemetry presentation and lifecycle', () => {
   it('shows actual readings and marks them stale when refresh fails', async () => {
     apiRequest.mockResolvedValueOnce(response(28.9)).mockResolvedValue({ success: false, status: 503 });
     await act(async () => render());
-    expect(host.textContent).toContain('28.9'); expect(host.querySelector('.is-live')).not.toBeNull();
+    expect(host.textContent).toContain('28,9'); expect(host.querySelector('.is-live')).not.toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(3000));
-    expect(host.querySelector('.is-live')).toBeNull(); expect(host.textContent).toContain('28.9');
+    expect(host.querySelector('.is-live')).toBeNull(); expect(host.textContent).toContain('28,9');
   });
   it('does not poll before login', async () => {
     auth.currentUser = null; await act(async () => render());

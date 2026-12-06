@@ -4,15 +4,15 @@ export default function BinVisualizer({
   isLive = false,
   fillPercent = null,
   isMeasurementValid = false,
-  lidOpen = false,
+
   mode: _mode = 'auto',
   ageSeconds = null
 }) {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
 
-  const isFull = fillPercent !== null && fillPercent >= 80;
-  const isMedium = fillPercent !== null && fillPercent >= 40 && fillPercent < 80;
+  const isFull = fillPercent !== null && fillPercent >= 85;
+  const isMedium = fillPercent !== null && fillPercent >= 40 && fillPercent < 85;
   const isLow = fillPercent !== null && fillPercent < 40;
 
   // Clamp chiều cao cột rác trong SVG 0 - 100 (độ cao tối đa 160px)
@@ -22,9 +22,9 @@ export default function BinVisualizer({
   // Nhãn trạng thái hiển thị
   let fillDisplay = isEn ? 'Unreadable' : 'Không đọc được';
   if (isMeasurementValid && fillPercent !== null) {
-    fillDisplay = `${Math.round(fillPercent)}%`;
-    if (fillPercent > 100) fillDisplay = `${Math.round(fillPercent)}% (${isEn ? 'Overfill' : 'Tràn mức'})`;
-    if (fillPercent < 0) fillDisplay = `${Math.round(fillPercent)}% (${isEn ? 'Abnormal' : 'Bất thường'})`;
+    fillDisplay = `${Number(fillPercent.toFixed(2))}%`;
+    if (fillPercent > 100) fillDisplay = `${Number(fillPercent.toFixed(2))}% (${isEn ? 'Overfill' : 'Tràn mức'})`;
+    if (fillPercent < 0) fillDisplay = `${Number(fillPercent.toFixed(2))}% (${isEn ? 'Abnormal' : 'Bất thường'})`;
   }
 
   return (
@@ -46,7 +46,7 @@ export default function BinVisualizer({
 
         {isLive && ageSeconds !== null && (
           <span className="bin-viz-age">
-            {isEn ? `${ageSeconds}s ago` : `${ageSeconds}s trước`}
+            {isEn ? `${Number(ageSeconds.toFixed(2))}s ago` : `${Number(ageSeconds.toFixed(2))}s trước`}
           </span>
         )}
       </div>
@@ -76,8 +76,8 @@ export default function BinVisualizer({
           </svg>
           <span>
             {isEn
-              ? `BIN CAPACITY FULL (${Math.round(fillPercent)}% >= 80%) — PLEASE EMPTY TRASH!`
-              : `THÙNG RÁC ĐÃ ĐẦY (${Math.round(fillPercent)}% >= 80%) — VUI LÒNG ĐỔ RÁC!`}
+              ? `BIN CAPACITY FULL (${Number(fillPercent.toFixed(2))}% >= 85%) — PLEASE EMPTY TRASH!`
+              : `THÙNG RÁC ĐÃ ĐẦY (${Number(fillPercent.toFixed(2))}% >= 85%) — VUI LÒNG ĐỔ RÁC!`}
           </span>
         </div>
       )}
@@ -152,7 +152,7 @@ export default function BinVisualizer({
 
           {/* Vạch chia phần trăm rác trên thân thùng */}
           <line x1="135" y1="147" x2="148" y2="147" stroke="#64748b" strokeWidth="1.5" />
-          <text x="128" y="150" textAnchor="end" fill="#64748b" fontSize="9">80%</text>
+          <text x="128" y="150" textAnchor="end" fill="#64748b" fontSize="9">85%</text>
 
           <line x1="138" y1="211" x2="148" y2="211" stroke="#64748b" strokeWidth="1.5" />
           <text x="131" y="214" textAnchor="end" fill="#64748b" fontSize="9">40%</text>
@@ -165,17 +165,7 @@ export default function BinVisualizer({
           </g>
 
           {/* Nắp thùng rác và cảm biến siêu âm HC-SR04 */}
-          {lidOpen ? (
-            /* Nắp mở góc nghiêng */
-            <g className="bin-lid-open" transform="translate(110, 95) rotate(-45)">
-              <rect x="0" y="-12" width="180" height="12" rx="4" fill="#64748b" stroke="#94a3b8" strokeWidth="1.5" />
-              {/* Hai mắt siêu âm HC-SR04 */}
-              <circle cx="50" cy="-6" r="4" fill="#0284c7" />
-              <circle cx="70" cy="-6" r="4" fill="#0284c7" />
-              {/* Bản lề */}
-              <circle cx="0" cy="-6" r="5" fill="#38bdf8" />
-            </g>
-          ) : (
+          {(
             /* Nắp đóng kín nằm ngang */
             <g className="bin-lid-closed">
               <rect x="110" y="88" width="180" height="12" rx="4" fill="#64748b" stroke="#94a3b8" strokeWidth="1.5" />

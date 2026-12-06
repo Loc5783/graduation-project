@@ -63,7 +63,7 @@ export default function DoorVisualizer({
 
         {isLive && ageSeconds !== null && (
           <span className="door-viz-age">
-            {isEn ? `${ageSeconds}s ago` : `${ageSeconds}s trước`}
+            {isEn ? `${Number(ageSeconds.toFixed(2))}s ago` : `${Number(ageSeconds.toFixed(2))}s trước`}
           </span>
         )}
       </div>

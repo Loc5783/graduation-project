@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useMemo } from 'react';
 import {
   Chart as ChartJS,
@@ -17,12 +18,12 @@ function formatDuration(sec, en) {
   const s = sec % 60;
 
   if (h > 0) {
-    return `${h}h ${m}${en ? 'm' : 'p'} ${s}s`;
+    return `${h}h ${m}${en ? 'm' : 'p'} ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
   }
   if (m > 0) {
-    return `${m}${en ? 'm' : 'p'} ${s}s`;
+    return `${m}${en ? 'm' : 'p'} ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
   }
-  return `${s}s`;
+  return `${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
 }
 
 export default function WindowDurationDoughnut({ durations }) {

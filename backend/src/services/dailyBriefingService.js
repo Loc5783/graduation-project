@@ -199,15 +199,15 @@ export async function getDailyBriefing(userId, now = new Date()) {
     }
 
     if (devId === 'smart-bin') {
-      const binPct = typeof data.fillPercent === 'number' ? Math.round(data.fillPercent) : data.fillPercentage;
-      if (data.full || (typeof binPct === 'number' && binPct >= 80)) {
+      const binPct = typeof data.fillPercent === 'number' ? data.fillPercent : data.fillPercentage;
+      if (Number.isFinite(binPct) ? binPct >= 85 : data.full === true) {
         highlights.push({
           id: `briefing-bin-full-${devId}`,
           severity: 'info',
           sourceDevice: devId,
           deviceName: devName,
-          text: `Thùng rác đã đầy (${binPct ?? 80}%), nên dọn dẹp sớm.`,
-          enText: `Trash bin is full (${binPct ?? 80}%), consider emptying soon.`,
+          text: `Thùng rác đã đầy (${Number.isFinite(binPct) ? Number(binPct.toFixed(2)) : 85}%), nên dọn dẹp sớm.`,
+          enText: `Trash bin is full (${Number.isFinite(binPct) ? Number(binPct.toFixed(2)) : 85}%), consider emptying soon.`,
           timestamp,
           rawEvidence: { full: true, fillPercentage: binPct }
         });

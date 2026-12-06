@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../formatMeasurement.js';
 import { useState, useEffect } from 'react';
 import { getAlertGuidance, getEmergencyContacts, addEmergencyContact } from '../../services/humanCentricService.js';
 import { useLanguage } from '../../context/LanguageContext.jsx';
@@ -23,16 +24,17 @@ function formatLiveDataEvidence(raw, isEn) {
   for (const [key, val] of Object.entries(raw)) {
     if (val === null || val === undefined) continue;
     const label = labels[key] || key;
-    let formattedVal = String(val);
-    if (key === 'gasRaw') formattedVal = `${val} ADC thô`;
-    else if (key === 'temperature') formattedVal = `${val} °C`;
-    else if (key === 'humidity') formattedVal = `${val} %`;
+    const display = typeof val === 'number' ? formatMeasurement(val, isEn) : String(val);
+    let formattedVal = display;
+    if (key === 'gasRaw') formattedVal = `${display} ADC thô`;
+    else if (key === 'temperature') formattedVal = `${display} °C`;
+    else if (key === 'humidity') formattedVal = `${display} %`;
     else if (key === 'doorOpen' || key === 'windowOpen') formattedVal = val ? (isEn ? 'Open' : 'Đang mở') : (isEn ? 'Closed' : 'Đang đóng');
     else if (key === 'tamperDetected') formattedVal = val ? (isEn ? 'Tamper detected' : 'Phát hiện cạy phá') : (isEn ? 'Normal' : 'Bình thường');
-    else if (key === 'currentAmps') formattedVal = `${val} A`;
-    else if (key === 'voltage') formattedVal = `${val} V`;
-    else if (key === 'powerWatts') formattedVal = `${val} W`;
-    else if (key === 'wifiRssi') formattedVal = `${val} dBm`;
+    else if (key === 'currentAmps') formattedVal = `${display} A`;
+    else if (key === 'voltage') formattedVal = `${display} V`;
+    else if (key === 'powerWatts') formattedVal = `${display} W`;
+    else if (key === 'wifiRssi') formattedVal = `${display} dBm`;
     else if (key === 'brokerConnected') formattedVal = val ? (isEn ? 'Connected' : 'Đã kết nối') : (isEn ? 'Disconnected' : 'Mất kết nối');
     rows.push({ key, label, value: formattedVal });
   }
@@ -299,7 +301,7 @@ export default function AlertGuidanceModal({ alertType, deviceId, onClose }) {
                 <p className="no-contacts-text">
                   {isEn
                     ? 'No saved emergency contacts. Add one above to call quickly.'
-                    : 'Chưa lưu liên hệ khẩn cấp nào. Thêm người thân hoặc thợ ở trên để bấm gọi nhanh khi có sự cố.'}
+                    : 'Chưa lưu liên hệ khẩn cấp nào. Thêm người cần liên hệ ở trên để bấm gọi nhanh khi có sự cố.'}
                 </p>
               )}
             </div>

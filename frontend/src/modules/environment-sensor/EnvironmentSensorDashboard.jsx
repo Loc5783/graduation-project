@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useEnvironmentSensorHistory } from './useEnvironmentSensorHistory.js';
 import EnvironmentVisualizer from './EnvironmentVisualizer.jsx';
@@ -60,17 +61,17 @@ export default function EnvironmentSensorDashboard() {
 
         <div className="env-dash-meta">
           <div className="env-meta-item">
-            <span className="env-meta-label">{isEn ? 'Telemetry Age' : 'Độ tuổi bản tin'}</span>
+            <span className="env-meta-label">{isEn ? 'Last reading received' : 'Nhận số đo cách đây'}</span>
             <span className="env-meta-val">
-              {ageSeconds !== null ? `${ageSeconds}s` : '--'}
+              {ageSeconds !== null ? `${Number(ageSeconds.toFixed(2))}s` : '--'}
             </span>
           </div>
           <div className="env-meta-item">
-            <span className="env-meta-label">{isEn ? 'Status' : 'Tình trạng'}</span>
+            <span className="env-meta-label">{isEn ? 'Data status' : 'Trạng thái dữ liệu'}</span>
             <span className="env-meta-val">
               {isLive
-                ? (isEn ? 'Fresh (<15s)' : 'Tươi mới (<15s)')
-                : (isEn ? 'Stale / Offline' : 'Cũ / Ngoại tuyến')}
+                ? (isEn ? 'Updating' : 'Đang cập nhật')
+                : (isEn ? 'No fresh reading' : 'Chưa có số đo mới')}
             </span>
           </div>
         </div>
@@ -102,7 +103,7 @@ export default function EnvironmentSensorDashboard() {
           </div>
           <div className="env-kpi-body">
             <div className="env-kpi-value" style={{ color: alertLevel === 3 ? '#ef4444' : (alertLevel === 2 ? '#f59e0b' : (alertLevel === 1 ? '#10b981' : '#94a3b8')) }}>
-              {gasRaw !== null ? `${gasRaw} ADC` : '-- ADC'}
+              {gasRaw !== null ? `${formatMeasurement(gasRaw, isEn)} ADC` : '-- ADC'}
             </div>
             <p className="env-kpi-hint">
               {isLive

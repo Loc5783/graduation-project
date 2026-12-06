@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../formatMeasurement.js';
 import { useState, useEffect } from 'react';
 import { getDailyBriefing } from '../../services/humanCentricService.js';
 import { useLanguage } from '../../context/LanguageContext.jsx';
@@ -27,17 +28,18 @@ function formatEvidenceItems(raw, isEn) {
   for (const [key, val] of Object.entries(raw)) {
     if (val === null || val === undefined) continue;
     const label = labels[key] || key;
-    let formattedVal = String(val);
-    if (key === 'gasRaw') formattedVal = `${val} ADC thô (0–4095)`;
-    else if (key === 'temperature') formattedVal = `${val} °C`;
-    else if (key === 'humidity') formattedVal = `${val} %`;
+    const display = typeof val === 'number' ? formatMeasurement(val, isEn) : String(val);
+    let formattedVal = display;
+    if (key === 'gasRaw') formattedVal = `${display} ADC thô (0–4095)`;
+    else if (key === 'temperature') formattedVal = `${display} °C`;
+    else if (key === 'humidity') formattedVal = `${display} %`;
     else if (key === 'doorOpen' || key === 'windowOpen') formattedVal = val ? (isEn ? 'Open' : 'Đang mở') : (isEn ? 'Closed' : 'Đang đóng');
     else if (key === 'tamperDetected') formattedVal = val ? (isEn ? 'Detected' : 'Phát hiện cạy') : (isEn ? 'Normal' : 'Bình thường');
-    else if (key === 'currentAmps') formattedVal = `${val} A`;
-    else if (key === 'voltage') formattedVal = `${val} V`;
-    else if (key === 'powerWatts') formattedVal = `${val} W`;
-    else if (key === 'wifiRssi') formattedVal = `${val} dBm`;
-    else if (key === 'distanceCm') formattedVal = `${val} cm`;
+    else if (key === 'currentAmps') formattedVal = `${display} A`;
+    else if (key === 'voltage') formattedVal = `${display} V`;
+    else if (key === 'powerWatts') formattedVal = `${display} W`;
+    else if (key === 'wifiRssi') formattedVal = `${display} dBm`;
+    else if (key === 'distanceCm') formattedVal = `${display} cm`;
     else if (key === 'brokerConnected') formattedVal = val ? (isEn ? 'Connected' : 'Đã kết nối') : (isEn ? 'Disconnected' : 'Mất kết nối');
     rows.push({ key, label, value: formattedVal });
   }
@@ -251,7 +253,7 @@ export default function DailyBriefingCard() {
                 <strong>{isEn ? 'Event:' : 'Sự kiện:'}</strong> {isEn ? selectedHighlight.enText : selectedHighlight.text}
               </p>
               <div className="evidence-list-wrap">
-                <span className="evidence-label">{isEn ? 'Hardware Telemetry Snapshot:' : 'Chỉ số cảm biến thật:'}</span>
+                <span className="evidence-label">{isEn ? 'Latest reading snapshot:' : 'Chỉ số bản tin gần nhất:'}</span>
                 <div className="evidence-keyvals">
                   {formatEvidenceItems(selectedHighlight.rawEvidence, isEn).map((item) => (
                     <div key={item.key} className="evidence-keyval-row">

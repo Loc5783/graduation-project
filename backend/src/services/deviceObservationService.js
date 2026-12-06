@@ -7,6 +7,7 @@ import { normalizeAlertLevel } from '../utils/alertLevelNormalizer.js';
 import { evaluateAlertPriorityByHouseMode } from './houseModeService.js';
 import { raiseIncident, resolveIncident } from './alertIncidentManager.js';
 import { fetchGatewayDevices } from '../adapters/iotGatewayAdapter.js';
+import { isDeviceUnderMaintenance } from './deviceAccess.js';
 
 const DEVICE_HISTORY_DAYS = 30;
 const DAY_MS = 86400000;
@@ -19,7 +20,7 @@ function alertKind(item) {
     if (gas.level === 2) return 'GAS_WARNING';
   }
   if (item.id === 'window-sensor' && item.data.alarm === true) return 'WINDOW_ALARM';
-  if (item.id === 'smart-bin' && (item.data.full === true || (typeof item.data.fillPercent === 'number' && item.data.fillPercent >= 80))) return 'BIN_FULL';
+  if (item.id === 'smart-bin' && (Number.isFinite(item.data.fillPercent) ? item.data.fillPercent >= 85 : item.data.full === true)) return 'BIN_FULL';
   if (item.id === 'smart-door-lock') {
     if (item.data.forcedOpen === true) return 'FORCED_OPEN';
     if (item.data.heldOpen === true) return 'HELD_OPEN';
@@ -73,7 +74,7 @@ export function getAlertDetails(item, kind) {
     };
   }
   if (kind === 'BIN_FULL') {
-    const pct = typeof item.data?.fillPercent === 'number' ? `${Math.round(item.data.fillPercent)}%` : 'trên 80%';
+    const pct = typeof item.data?.fillPercent === 'number' ? `${Math.round(item.data.fillPercent)}%` : 'từ 85%';
     return {
       severity: 'warning',
       title: 'THÙNG RÁC ĐÃ ĐẦY',
@@ -143,15 +144,19 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
         const prior = lastWritten.get(item.id);
         // Write transitions and changed readings immediately. Repeat unchanged states
         // at most once per minute, preserving enough points for historical charts.
-        if (prior?.fingerprint === fingerprint && observedAt.getTime() - prior.at < 60000) continue;
+        const underMaintenance = await isDeviceUnderMaintenance(item.id, observedAt);
+        if (prior?.fingerprint === fingerprint && prior.underMaintenance === underMaintenance && observedAt.getTime() - prior.at < 60000) continue;
         if (!item.fresh && !prior) continue; // No history exists for an unseen device.
         await DeviceObservation.create({ deviceId: item.id, observedAt,
           expiresAt: new Date(observedAt.getTime() + DEVICE_HISTORY_DAYS * DAY_MS),
           fresh: item.fresh, brokerConnected: item.brokerConnected, data: item.data,
           ownershipEpoch: reg?.ownershipEpoch ?? null });
-        const signal = alertKind(item);
+        const signal = underMaintenance ? null : alertKind(item);
         const epochChanged = prior && prior.epoch !== undefined && prior.epoch !== reg?.ownershipEpoch;
-        lastWritten.set(item.id, { fingerprint, at: observedAt.getTime(), fresh: item.fresh, signal, epoch: reg?.ownershipEpoch });
+        lastWritten.set(item.id, { fingerprint, at: observedAt.getTime(), fresh: item.fresh, signal, underMaintenance, epoch: reg?.ownershipEpoch });
+
+        // Vẫn lưu số đo khi đang bảo trì nhưng không phát cảnh báo mới.
+        if (underMaintenance) continue;
 
         // A. Chuyển trạng thái: Thiết bị mất kết nối (OFFLINE)
         if (prior?.fresh && !item.fresh) {

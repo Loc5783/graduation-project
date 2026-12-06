@@ -8,8 +8,8 @@ export const FAQ_ITEMS = [
   {
     q_vi: 'Cảm biến khí gas MQ-2 hiển thị giá trị gì? Có phải ppm phòng thí nghiệm?',
     q_en: 'What does the MQ-2 gas sensor measure? Is it lab-calibrated ppm?',
-    a_vi: 'Không. Giá trị gasRaw là điện áp ADC thô từ cảm biến tương tự, chưa qua hiệu chuẩn phòng thí nghiệm thành nồng độ ppm tuyệt đối. Hệ thống sử dụng giá trị này để phát hiện xu hướng tăng đột ngột của khí dễ cháy và kích hoạt cảnh báo an toàn.',
-    a_en: 'No. The gasRaw value is raw analog ADC voltage, not lab-calibrated ppm. The system uses it to detect sharp rising trends of combustible gas and trigger safety warnings.'
+    a_vi: 'Không. Giá trị gasRaw là số đọc ADC thô từ cảm biến tương tự, chưa qua hiệu chuẩn phòng thí nghiệm thành nồng độ ppm tuyệt đối. Hệ thống sử dụng giá trị này để phát hiện xu hướng tăng đột ngột của khí dễ cháy và kích hoạt cảnh báo an toàn.',
+    a_en: 'No. The gasRaw value is a raw analog ADC reading, not lab-calibrated ppm. The system uses it to detect sharp rising trends of combustible gas and trigger safety warnings.'
   },
   {
     q_vi: 'Tại sao người được chia sẻ (Viewer) không thể xuất dữ liệu hoặc đổi tên thiết bị?',

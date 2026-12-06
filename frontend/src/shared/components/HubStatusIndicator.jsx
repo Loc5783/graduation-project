@@ -59,7 +59,7 @@ export default function HubStatusIndicator({ status: statusProp, className = '',
     tooltipParts.push(`${isEn ? 'Last API sync' : 'Lần API cập nhật cuối'}: ${lastApiUpdate}`);
   }
   if (derived?.minAgeSeconds !== null && derived?.minAgeSeconds !== undefined) {
-    tooltipParts.push(`${isEn ? 'Telemetry age' : 'Tuổi viễn trắc'}: ~${Math.round(derived.minAgeSeconds)}s`);
+    tooltipParts.push(`${isEn ? 'Last reading age' : 'Nhận số đo cách đây'}: ~${Math.round(derived.minAgeSeconds)}s`);
   }
   if (derived && derived.totalCount > 1 && derived.staleCount > 0) {
     tooltipParts.push(`(${derived.freshCount}/${derived.totalCount} ${isEn ? 'fresh' : 'tươi'}, ${derived.staleCount} ${isEn ? 'stale' : 'cũ'})`);

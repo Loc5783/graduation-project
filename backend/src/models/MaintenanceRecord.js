@@ -60,7 +60,7 @@ const maintenanceRecordSchema = new mongoose.Schema(
     allowedScopes: {
       type: [String],
       enum: MAINTENANCE_SCOPES,
-      default: () => ['liveTelemetry', 'history', 'privacySummary']
+      default: () => []
     },
     status: {
       type: String,

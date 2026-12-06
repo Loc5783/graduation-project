@@ -111,7 +111,7 @@ export default function SmartSpeakerDashboard() {
               {stats.total}
             </div>
             <p className="speaker-kpi-hint">
-              {isEn ? 'Real gateway command logs' : 'Bản ghi thật từ Gateway'}
+              {isEn ? 'Command log' : 'Nhật ký lệnh'}
             </p>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useState } from 'react';
 import useEnvironmentSensor from './useEnvironmentSensor.js';
 import './EnvironmentSensor.css';
@@ -17,7 +18,7 @@ export default function EnvironmentSensorOwnerArea() {
 
   // Sử dụng dữ liệu thật từ backend/ESP32 nếu có, hoặc dùng mockState khi chưa cắm board
   const hasRealData = Boolean(snapshot?.state?.data);
-  const isOnline = (live || hasRealData) || mockMode;
+  const isOnline = live || mockMode;
   const currentData = hasRealData
     ? snapshot.state.data
     : (mockMode ? mockState : null);
@@ -38,7 +39,7 @@ export default function EnvironmentSensorOwnerArea() {
     if (isWarmingUp) return 'Đang sấy cảm biến MQ-2 (Warm-up)';
     if (alertLevel === 3) return 'BÁO ĐỘNG ĐỎ: NGUY HIỂM KHÍ GAS!';
     if (alertLevel === 2) return 'CẢNH BÁO: PHÁT HIỆN RÒ RỈ GAS!';
-    return 'AN TOÀN: Nồng độ khí gas bình thường';
+    return 'Chưa vượt ngưỡng cảnh báo khí gas';
   };
 
   const getLevelDesc = () => {
@@ -46,7 +47,7 @@ export default function EnvironmentSensorOwnerArea() {
     if (isWarmingUp) return 'Cảm biến đang gia nhiệt ổn định trong 2 phút đầu. Còi buzzer tạm khóa.';
     if (alertLevel === 3) return 'Nồng độ gas vượt ngưỡng 2200 ADC! Còi buzzer báo động liên tục.';
     if (alertLevel === 2) return 'Nồng độ gas vượt ngưỡng 1200 ADC. Còi buzzer phát tín hiệu ngắt quãng.';
-    return 'Môi trường nhà bếp thông thoáng, nhiệt độ & độ ẩm trong giới hạn an toàn.';
+    return 'Chỉ số khí gas hiện dưới ngưỡng cảnh báo; tiếp tục theo dõi các bản tin mới.';
   };
 
   const gasPercentage = currentData
@@ -124,7 +125,7 @@ export default function EnvironmentSensorOwnerArea() {
               <span className="env-card-glyph">🌡️</span>
             </div>
             <div className="env-card-value">
-              {currentData ? `${currentData.temperature}°C` : '--.-°C'}
+              {currentData ? `${formatMeasurement(currentData.temperature)}°C` : '--.-°C'}
             </div>
             <p className="env-card-sub">
               Dải đo: 0°C – 50°C (Sai số ±2°C)
@@ -138,7 +139,7 @@ export default function EnvironmentSensorOwnerArea() {
               <span className="env-card-glyph">💧</span>
             </div>
             <div className="env-card-value">
-              {currentData ? `${currentData.humidity}%` : '--%'}
+              {currentData ? `${formatMeasurement(currentData.humidity)}%` : '--%'}
             </div>
             <p className="env-card-sub">
               Độ ẩm tương đối %RH

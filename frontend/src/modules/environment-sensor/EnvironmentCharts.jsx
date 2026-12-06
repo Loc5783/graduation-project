@@ -1,3 +1,4 @@
+import { formatMeasurement } from '../../shared/formatMeasurement.js';
 import { useState, useMemo } from 'react';
 import {
   Chart as ChartJS,
@@ -188,7 +189,7 @@ export default function EnvironmentCharts({ timeline = [] }) {
               let level = isEn ? 'Safe' : 'Bình thường';
               if (val >= 2200) level = isEn ? 'DANGER' : 'NGUY HIỂM';
               else if (val >= 1200) level = isEn ? 'WARNING' : 'CẢNH BÁO';
-              return ` Gas: ${val} ADC (${level})`;
+              return ` Gas: ${formatMeasurement(val, isEn)} ADC (${level})`;
             }
           }
         }

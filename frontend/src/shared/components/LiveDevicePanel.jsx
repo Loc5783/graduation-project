@@ -57,7 +57,7 @@ function guideForReading(device) {
     case 'smart-plug': return data.overload === true ? 'power_overload' : null;
     case 'smart-door-lock': return data.tamper === true || data.forcedOpen === true ? 'door_tamper' : null;
     case 'window-sensor': return data.alarm === true ? 'window_alarm' : null;
-    case 'smart-bin': return data.sensorOk === true && Number.isFinite(data.fillPercent) && data.fillPercent >= 80 ? 'bin_full' : null;
+    case 'smart-bin': return data.sensorOk === true && Number.isFinite(data.fillPercent) && data.fillPercent >= 85 ? 'bin_full' : null;
     default: return null;
   }
 }
@@ -88,7 +88,7 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
   const word = (vi, english) => en ? english : vi;
   return <section className="live-device-panel" aria-label={word('Dữ liệu thiết bị thật', 'Live device data')}>
     <header className="live-panel-heading"><h2>{title || word('Thiết bị trực tiếp', 'Live devices')}</h2>
-      <span>{loading ? word('Đang kết nối…', 'Connecting…') : word('Tự cập nhật mỗi 3 giây', 'Updates every 3 seconds')}</span></header>
+      <span>{loading ? word('Đang kết nối…', 'Connecting…') : word('Kiểm tra cập nhật mỗi giây', 'Checks for updates every second')}</span></header>
     {error && <p role="status" className="live-warning">{word('Chưa đọc được gateway. Dữ liệu cũ không còn được coi là trực tuyến.', 'Gateway unavailable. Previous readings are not live.')}</p>}
     <div className="live-device-grid">{ids.map(id => {
       const device = devices.find(d => d.id === id);
@@ -107,7 +107,7 @@ export default function LiveDevicePanel({ deviceId, allowedDeviceIds, title }) {
         {device?.collectionEnabled === false ? <p>{word('Chủ sở hữu đã tắt thu thập dữ liệu trên máy chủ.', 'The owner paused server-side data collection.')}</p>
           : device?.awaitingNewReading ? <p>{word('Đang chờ bản tin mới sau khi nhận thiết bị.', 'Waiting for a new reading after device pairing.')}</p>
           : hasData ? <dl>{Object.entries(device.data).map(([key, value]) => <div key={key}>
-          <dt>{DEVICE_FIELD_LABELS[key]?.[en ? 1 : 0] || key}</dt><dd>{typeof value === 'boolean' ? (value ? word('Có', 'Yes') : word('Không', 'No')) : Array.isArray(value) ? formatRooms(value, en) : String(value)}</dd>
+          <dt>{DEVICE_FIELD_LABELS[key]?.[en ? 1 : 0] || key}</dt><dd>{typeof value === 'boolean' ? (value ? word('Có', 'Yes') : word('Không', 'No')) : Array.isArray(value) ? formatRooms(value, en) : typeof value === 'number' ? new Intl.NumberFormat(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 2 }).format(value) : String(value)}</dd>
         </div>)}</dl> : <p>{word('Chưa nhận được dữ liệu từ thiết bị.', 'No device readings received.')}</p>}
         {device?.ageSeconds !== null && device?.ageSeconds !== undefined && <small>{word('Cập nhật cách đây', 'Last update')} {Math.floor(device.ageSeconds)} {word('giây', 'seconds')}{!device.fresh && hasData ? word(' · Dữ liệu cũ', ' · Stale data') : ''}</small>}
         {device?.simulated && device.fresh && <small className="live-device-simulated-note">{word('Số liệu do script giả lập tạo ra, không phải thiết bị thật. Không được lưu vào lịch sử hay cảnh báo.', 'Readings come from the simulator script, not a real device. They are not stored in history or alerts.')}</small>}
