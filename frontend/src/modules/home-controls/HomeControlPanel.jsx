@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useLiveDevices } from '../../context/LiveDeviceContext.jsx';
 import { apiRequest } from '../../services/authService.js';
+import { matchWakeWord, WAKE_PHRASE } from './wakeWord.js';
 import './HomeControlPanel.css';
 
 const FAN_REASON = {
@@ -66,7 +67,7 @@ function Toggle({ checked, onChange, disabled, label }) {
   );
 }
 
-function LightsBody({ data, send, en }) {
+function LightsBody({ data, send, pending, en }) {
   const rooms = Array.isArray(data.rooms) ? data.rooms : [];
   // index -> { on, at }: trạng thái vừa gạt, hiện ngay trong lúc chờ ESP xác nhận.
   const [optimistic, setOptimistic] = useState({});
@@ -119,7 +120,7 @@ function LightsBody({ data, send, en }) {
           <strong>{en ? 'All lights' : 'Tất cả đèn'}</strong>
           <span className="hc-room-state">{en ? `${onCount}/${rooms.length} on` : `${onCount}/${rooms.length} khu vực đang sáng`}</span>
         </span>
-        <Toggle checked={allOn} onChange={setAll} disabled={!rooms.length}
+        <Toggle checked={allOn} onChange={setAll} disabled={!rooms.length || Boolean(pending)}
           label={en ? 'Turn all lights on or off' : 'Bật hoặc tắt tất cả đèn'} />
       </li>
       {rooms.map((room) => {
@@ -132,7 +133,7 @@ function LightsBody({ data, send, en }) {
               {label}
               <span className="hc-room-state">{on ? (en ? 'On' : 'Đang sáng') : (en ? 'Off' : 'Tắt')}</span>
             </span>
-            <Toggle checked={on} onChange={(next) => setRoom(room, next)} label={label} />
+            <Toggle checked={on} onChange={(next) => setRoom(room, next)} disabled={Boolean(pending)} label={label} />
           </li>
         );
       })}
@@ -164,12 +165,169 @@ function FanBody({ data, send, pending, en }) {
 
 function AiNhaBody({ data, send, pending, en }) {
   const tones = [['ready', en ? 'Ready' : 'Sẵn sàng'], ['ok', 'OK'], ['fail', en ? 'Fail' : 'Lỗi'], ['timeout', en ? 'Timeout' : 'Hết giờ']];
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [awakeUntil, setAwakeUntil] = useState(0);
+  const [heardText, setHeardText] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [replyOk, setReplyOk] = useState(true);
+  const [typedCmd, setTypedCmd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const recognitionRef = useRef(null);
+  const awakeRef = useRef(0);
+  const busyRef = useRef(false);
+
+  const runAssistantText = async (text) => {
+    const clean = String(text || '').trim();
+    if (!clean || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const res = await apiRequest('/api/ai-assistant/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean })
+      });
+      const msg = res?.message || res?.data?.replyText || (res?.success ? 'Đã thực hiện.' : 'Không hiểu lệnh.');
+      setReplyText(msg);
+      setReplyOk(Boolean(res?.success));
+      return Boolean(res?.success);
+    } catch {
+      setReplyText(en ? 'Could not reach assistant.' : 'Không kết nối được trợ lý AI.');
+      setReplyOk(false);
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      awakeRef.current = 0;
+      try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+    };
+  }, []);
+
+  const toggleVoice = () => {
+    if (voiceActive) {
+      try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+      recognitionRef.current = null;
+      awakeRef.current = 0;
+      setAwakeUntil(0);
+      setVoiceActive(false);
+      return;
+    }
+    const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SR) {
+      setReplyText(en ? 'Browser does not support SpeechRecognition. Type a command below.' : 'Trình duyệt không hỗ trợ micro. Hãy gõ hoặc bấm lệnh bên dưới.');
+      setReplyOk(false);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'vi-VN';
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = async (ev) => {
+      const last = ev.results?.[ev.results.length - 1];
+      const transcript = last?.[0]?.transcript?.trim();
+      if (!transcript) return;
+      setHeardText(transcript);
+      // Bắt cả tên bị nghe nhầm ("Hello dép", "Hello giắc"...); backend chỉ nhận phần đã chuẩn hóa.
+      const afterWake = matchWakeWord(transcript);
+      if (afterWake !== null) {
+        if (!afterWake) {
+          setReplyText('Đang gọi trợ lý AI...');
+          const ok = await runAssistantText(WAKE_PHRASE);
+          if (!ok) return;
+          const until = Date.now() + 10000;
+          awakeRef.current = until;
+          setAwakeUntil(until);
+          setTimeout(() => {
+            if (awakeRef.current === until) {
+              awakeRef.current = 0;
+              setAwakeUntil(0);
+              setReplyText('Hết thời gian chờ lệnh. Hãy nói “Hello Jack” lần nữa.');
+            }
+          }, 10000);
+          return;
+        }
+        awakeRef.current = 0;
+        setAwakeUntil(0);
+        await runAssistantText(afterWake);
+      } else if (Date.now() < awakeRef.current) {
+        awakeRef.current = 0;
+        setAwakeUntil(0);
+        await runAssistantText(transcript);
+      }
+    };
+    rec.onend = () => {
+      if (recognitionRef.current === rec) {
+        try { rec.start(); } catch { setVoiceActive(false); }
+      }
+    };
+    rec.onerror = (event) => {
+      if (event.error === 'no-speech') return;
+      recognitionRef.current = null;
+      setVoiceActive(false);
+      setReplyOk(false);
+      setReplyText(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        ? 'Micro bị từ chối. Hãy cấp quyền micro cho trang web rồi thử lại.'
+        : 'Nhận diện giọng nói bị gián đoạn. Hãy bật micro lại hoặc nhập lệnh bằng bàn phím.');
+      try { rec.stop(); } catch { /* ignore */ }
+    };
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+      setVoiceActive(true);
+      setReplyText('Đang bật mic nghe "Hello Jack"...');
+    } catch {
+      setReplyText('Không bật được micro.');
+      setReplyOk(false);
+      recognitionRef.current = null;
+    }
+  };
+
+  const quickCmds = ['Mở cửa chính', 'Khóa cửa chính', 'Mở cửa sổ', 'Đóng cửa sổ', 'Bật đèn phòng ngủ', 'Tắt đèn phòng ngủ', 'Bật tất cả đèn', 'Tắt tất cả đèn', 'Bật quạt', 'Tắt quạt'];
+
   return (
     <>
       <dl className="hc-list">
+        <Row label={en ? 'AI Wake Word' : 'Nhận diện AI'}><strong>Jack (Hello Jack)</strong></Row>
         <Row label={en ? 'State' : 'Trạng thái'}><strong>{AI_STATE[data.state]?.[en ? 1 : 0] || data.state || '—'}</strong></Row>
         <Row label={en ? 'Noise floor' : 'Mức ồn nền'}>{formatNumber(data.noiseFloor, en)}</Row>
       </dl>
+      <p className="hc-hint">{en
+        ? 'The browser microphone hears your command; the ESP speaker speaks the reply.'
+        : 'Micro trên trình duyệt nghe lệnh; loa ESP phát lời đáp của Jack.'}</p>
+
+      <div className="hc-actions" style={{ marginTop: 10 }}>
+        <button type="button" className={`btn btn-sm ${voiceActive ? 'btn-primary' : 'btn-outline'}`} onClick={toggleVoice}>
+          {voiceActive ? (Date.now() < awakeUntil ? 'Đang chờ lệnh...' : 'Đang nghe "Hello Jack" (Bấm tắt)') : 'Bật mic "Hello Jack"'}
+        </button>
+      </div>
+      {heardText && <p className="hc-hint" style={{ marginTop: 6 }}>Nghe được: <strong>{heardText}</strong></p>}
+      {replyText && <p className={`hc-message ${replyOk ? 'is-ok' : 'is-error'}`} role="status">{replyText}</p>}
+
+      <form
+        onSubmit={(e) => { e.preventDefault(); const t = typedCmd; setTypedCmd(''); void runAssistantText(t); }}
+        style={{ display: 'flex', gap: 8, marginTop: 10 }}
+      >
+        <input
+          type="text"
+          value={typedCmd}
+          onChange={(e) => setTypedCmd(e.target.value)}
+          placeholder="Nhập lệnh (vd: Hello Jack bật đèn phòng ngủ)"
+          style={{ flex: 1, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #cbd5e1)' }}
+        />
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !typedCmd.trim()}>Gửi</button>
+      </form>
+
+      <div className="hc-actions" style={{ marginTop: 8 }}>
+        {quickCmds.map((q) => (
+          <button key={q} type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void runAssistantText(q)}>{q}</button>
+        ))}
+      </div>
+
       <p className="hc-hint">{en ? 'Play a test tone on the speaker:' : 'Phát thử âm báo trên loa:'}</p>
       <div className="hc-actions">
         {tones.map(([tone, label]) => (

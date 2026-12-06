@@ -5,11 +5,11 @@
  */
 export const aiNhaConfig = {
   id: 'ai-nha',
-  name: 'Trợ lý AI',
-  nameEn: 'AI Assistant',
+  name: 'Trợ lý Jack',
+  nameEn: 'Jack Assistant',
   owner: 'Hệ thống IoT',
   icon: 'speaker',
-  description: 'ESP32-S3 nghe lệnh giọng nói và phát tiếng trả lời. Web chỉ hiện trạng thái, không lưu nội dung câu nói.',
+  description: 'Micro trình duyệt nhận lệnh, loa ESP32-S3 phát lời đáp của Jack. Web chỉ hiện trạng thái, không lưu nội dung câu nói.',
   mqtt: { status: 'home/ai-nha/status', telemetry: 'home/ai-nha/telemetry', command: 'home/ai-nha/command' }
 };
 

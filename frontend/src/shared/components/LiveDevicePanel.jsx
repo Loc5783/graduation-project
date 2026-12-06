@@ -8,7 +8,7 @@ const NAMES = {
   'smart-door-lock': ['Khóa cửa', 'Door lock'], 'window-sensor': ['Cửa sổ', 'Window'],
   'smart-bin': ['Thùng rác', 'Smart bin'], 'environment-sensor': ['Môi trường', 'Environment'],
   'smart-plug': ['Hẹn giờ thiết bị thông minh', 'Smart Device Timer'], 'smart-speaker': ['Loa thông minh', 'Smart speaker'],
-  'ai-nha': ['Trợ lý AI Nhà', 'Home AI'], fan: ['Quạt bếp', 'Kitchen fan'], lights: ['Đèn 5 khu vực', 'Lights (5 zones)']
+  'ai-nha': ['Trợ lý Jack', 'Jack Assistant'], fan: ['Quạt bếp', 'Kitchen fan'], lights: ['Đèn 5 khu vực', 'Lights (5 zones)']
 };
 export const DEVICE_FIELD_LABELS = {
   doorOpen: ['Cửa mở', 'Door open'], locked: ['Đã khóa', 'Locked'], lockState: ['Khóa', 'Lock'],

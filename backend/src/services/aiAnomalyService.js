@@ -8,7 +8,7 @@ const DEVICE_FRIENDLY_NAMES = {
   'smart-plug': 'Hẹn giờ thiết bị thông minh',
   'environment-sensor': 'Cảm biến môi trường',
   'smart-speaker': 'Loa thông minh',
-  'ai-nha': 'Trợ lý AI Nhà',
+  'ai-nha': 'Trợ lý Jack',
   fan: 'Quạt bếp',
   lights: 'Đèn 5 khu vực'
 };

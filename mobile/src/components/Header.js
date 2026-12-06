@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform, StatusBar } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, SafeAreaView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlerts } from '../context/AlertContext';
 
@@ -10,7 +10,10 @@ export default function Header({ title = 'SmartHome Privacy', onOpenNotification
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
         <View style={styles.titleContainer}>
-          <Text style={styles.brandTitle}>{title}</Text>
+          <View style={styles.brandRow}>
+            <Image source={require('../../assets/icon.png')} style={styles.brandLogo} />
+            <Text style={styles.brandTitle}>{title}</Text>
+          </View>
           <View style={styles.statusIndicator}>
             <View style={[styles.statusDot, isLiveConnected ? styles.onlineDot : styles.offlineDot]} />
             <Text style={styles.statusText}>
@@ -71,6 +74,16 @@ const styles = StyleSheet.create({
   },
   titleContainer: {
     flex: 1
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  brandLogo: {
+    width: 32,
+    height: 32,
+    borderRadius: 7
   },
   brandTitle: {
     fontSize: 20,

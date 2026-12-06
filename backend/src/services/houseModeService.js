@@ -141,8 +141,8 @@ export async function updateHouseMode(userId, newMode) {
  * @returns {Promise<Object>} { shouldAlert: boolean, severity: string, suppressed: boolean, reason: string }
  */
 export async function evaluateAlertPriorityByHouseMode(userId, kind, defaultSeverity = 'warning') {
-  // 1. Các cảnh báo khẩn cấp liên quan đến tính mạng và an ninh nghiêm trọng
-  const isEmergency = kind === 'GAS_DANGER' || kind === 'FORCED_OPEN' || kind === 'TAMPER' || kind === 'power_overload';
+  // 1. Các cảnh báo khẩn cấp liên quan đến tính mạng và an ninh nghiêm trọng (An toàn luôn bật)
+  const isEmergency = kind === 'GAS_DANGER' || kind === 'FORCED_OPEN' || kind === 'TAMPER' || kind === 'WINDOW_ALARM' || kind === 'power_overload';
   if (isEmergency) {
     return {
       shouldAlert: true,
@@ -163,12 +163,12 @@ export async function evaluateAlertPriorityByHouseMode(userId, kind, defaultSeve
 
   // 3. Quy tắc theo từng chế độ
   if (currentMode === 'HOME') {
-    // Ở nhà: sự kiện thông thường chỉ ghi nhận mức info/nhật ký, không gửi cảnh báo khẩn làm phiền
-    if (kind === 'HELD_OPEN') {
+    // Ở nhà: hoạt động bình thường (mở cửa/cửa sổ, mở lâu, rác đầy) chỉ ghi nhật ký, không báo khẩn
+    if (kind === 'DOOR_OPEN' || kind === 'WINDOW_OPEN' || kind === 'HELD_OPEN' || kind === 'BIN_FULL') {
       return {
-        shouldAlert: true,
+        shouldAlert: false,
         severity: 'info',
-        suppressed: false,
+        suppressed: true,
         reason: 'HOME_NORMAL_ACTIVITY'
       };
     }
@@ -182,7 +182,7 @@ export async function evaluateAlertPriorityByHouseMode(userId, kind, defaultSeve
 
   if (currentMode === 'AWAY') {
     // Đi vắng: Mọi mở cửa/cửa sổ hoặc chuyển động được nâng thành cảnh báo ưu tiên cao (urgent)
-    if (kind === 'WINDOW_ALARM' || kind === 'DOOR_ALARM' || kind === 'HELD_OPEN') {
+    if (kind === 'DOOR_OPEN' || kind === 'WINDOW_OPEN' || kind === 'WINDOW_ALARM' || kind === 'DOOR_ALARM' || kind === 'HELD_OPEN') {
       return {
         shouldAlert: true,
         severity: 'urgent',
@@ -199,8 +199,8 @@ export async function evaluateAlertPriorityByHouseMode(userId, kind, defaultSeve
   }
 
   if (currentMode === 'SLEEP') {
-    // Đang ngủ: Giảm thông báo không quan trọng (ví dụ thiết bị ngắt kết nối tạm, rác đầy)
-    if (kind === 'DEVICE_DISCONNECTED' || kind === 'BIN_FULL') {
+    // Đang ngủ: Thông báo thường tắt tiếng ban đêm; khẩn cấp vẫn báo
+    if (kind === 'DEVICE_DISCONNECTED' || kind === 'OFFLINE' || kind === 'BIN_FULL' || kind === 'DOOR_OPEN' || kind === 'WINDOW_OPEN' || kind === 'HELD_OPEN' || kind === 'GAS_WARNING') {
       return {
         shouldAlert: false,
         severity: 'info',
@@ -208,7 +208,6 @@ export async function evaluateAlertPriorityByHouseMode(userId, kind, defaultSeve
         reason: 'SLEEP_QUIET_HOURS'
       };
     }
-    // Cảnh báo an ninh cửa hoặc cảnh báo gas vừa phải (GAS_WARNING) vẫn phát cảnh báo
     return {
       shouldAlert: true,
       severity: defaultSeverity,

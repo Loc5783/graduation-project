@@ -20,11 +20,11 @@ describe('Real telemetry presentation and lifecycle', () => {
   const render = () => root.render(<LiveDeviceProvider><LiveDevicePanel deviceId="environment-sensor" /></LiveDeviceProvider>);
   const response = value => ({ success: true, data: { devices: [{ id: 'environment-sensor', brokerConnected: true,
     fresh: true, ageSeconds: 1, data: { temperature: value, gasRaw: 326 } }] } });
-  it('shows actual readings and marks them stale when refresh fails', async () => {
+  it('shows actual readings and marks them stale after repeated refresh failures', async () => {
     apiRequest.mockResolvedValueOnce(response(28.9)).mockResolvedValue({ success: false, status: 503 });
     await act(async () => render());
     expect(host.textContent).toContain('28,9'); expect(host.querySelector('.is-live')).not.toBeNull();
-    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
     expect(host.querySelector('.is-live')).toBeNull(); expect(host.textContent).toContain('28,9');
   });
   it('does not poll before login', async () => {

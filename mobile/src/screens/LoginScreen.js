@@ -9,7 +9,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -89,7 +90,7 @@ export default function LoginScreen({ onNavigateRegister }) {
         {/* Logo & Tiêu đề */}
         <View style={styles.header}>
           <View style={styles.iconCircle}>
-            <Ionicons name="shield-checkmark" size={40} color="#0f766e" />
+            <Image source={require('../../assets/icon.png')} style={styles.brandImage} />
           </View>
           <Text style={styles.brandTitle}>SmartHome Privacy</Text>
           <Text style={styles.subTitle}>Hệ thống giám sát an ninh & cảnh báo trực tiếp</Text>
@@ -231,6 +232,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12
+  },
+  brandImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 16
   },
   brandTitle: {
     fontSize: 26,

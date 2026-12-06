@@ -60,6 +60,20 @@ describe('HomeControlPanel (ai-nha, fan, lights)', () => {
     expect(apiRequest.mock.calls[0][1].body).toBe(JSON.stringify({ command: 'TONE:ok' }));
   });
 
+  it('sends a voice assistant command from the web and shows the server reply', async () => {
+    live.value = { devices: [{ id: 'ai-nha', fresh: true, brokerConnected: true, ageSeconds: 1, data: { state: 'speaker' } }] };
+    apiRequest.mockResolvedValue({ success: true, message: 'Đã gửi lệnh. Chờ thiết bị cập nhật.' });
+    await render('ai-nha');
+    await act(async () => button('Bật đèn phòng ngủ').click());
+    expect(apiRequest).toHaveBeenCalledWith('/api/ai-assistant/command', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ text: 'Bật đèn phòng ngủ' })
+    }));
+    expect(host.textContent).toContain('Đã gửi lệnh. Chờ thiết bị cập nhật.');
+    expect(button('Mở cửa chính')).toBeTruthy();
+    expect(button('Mở cửa sổ')).toBeTruthy();
+    expect(button('Mở cửa')).toBeFalsy();
+  });
+
   it('labels simulator data so it is never mistaken for real hardware', async () => {
     live.value = { devices: [{ id: 'fan', fresh: true, simulated: true, brokerConnected: true, ageSeconds: 1, data: { on: false, mode: 'auto', reason: 'idle' } }] };
     await render('fan');

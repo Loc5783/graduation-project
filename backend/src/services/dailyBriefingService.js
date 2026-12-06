@@ -3,6 +3,7 @@ import RegisteredDevice from '../models/RegisteredDevice.js';
 import Notification from '../models/Notification.js';
 import { normalizeAlertLevel } from '../utils/alertLevelNormalizer.js';
 import { evaluateFreshness } from '../utils/deviceFreshness.js';
+import { normalizeLiveDevices } from '../adapters/iotGatewayAdapter.js';
 
 const DEVICE_FRIENDLY_NAMES = {
   'smart-bin': 'Thùng rác thông minh',
@@ -10,7 +11,7 @@ const DEVICE_FRIENDLY_NAMES = {
   'smart-plug': 'Hẹn giờ thiết bị thông minh',
   'environment-sensor': 'Cảm biến môi trường',
   'smart-speaker': 'Loa thông minh',
-  'ai-nha': 'Trợ lý AI Nhà',
+  'ai-nha': 'Trợ lý Jack',
   fan: 'Quạt bếp',
   lights: 'Đèn 5 khu vực'
 };
@@ -21,7 +22,7 @@ const DEVICE_FRIENDLY_NAMES_EN = {
   'smart-plug': 'Smart Device Timer',
   'environment-sensor': 'Environment Sensor',
   'smart-speaker': 'Smart Speaker',
-  'ai-nha': 'Home AI Assistant',
+  'ai-nha': 'Jack Assistant',
   fan: 'Kitchen Fan',
   lights: 'Lights (5 zones)'
 };
@@ -31,13 +32,28 @@ const DEVICE_FRIENDLY_NAMES_EN = {
  * @param {string|ObjectId} userId
  * @param {Date} [now=new Date()] - Thời điểm hiện tại (hỗ trợ kiểm thử thời gian giả)
  */
-export async function getDailyBriefing(userId, now = new Date()) {
+export async function getDailyBriefing(userId, now = new Date(), options = {}) {
   const currentTime = now instanceof Date ? now : new Date(now);
+  const { deviceHub } = options;
+  const liveById = new Map();
+  if (deviceHub && typeof deviceHub.allStates === 'function') {
+    const normalized = normalizeLiveDevices(deviceHub.allStates());
+    for (const item of normalized) {
+      if (item?.id) liveById.set(item.id, item);
+    }
+  }
 
   // 1. Lấy danh sách thiết bị mà user sở hữu hoặc được chia sẻ
-  const accessibleDocs = await RegisteredDevice.find({
+  const rawDocs = await RegisteredDevice.find({
     $or: [{ ownerUserId: userId }, { viewerUserIds: userId }]
   }).lean();
+  const rawIds = new Set(rawDocs.map((d) => d.deviceId));
+  const accessibleDocs = rawDocs.filter((d) => {
+    if (d.deviceId === 'smart-plug') return false;
+    if (d.deviceId === 'fan' && rawIds.has('environment-sensor')) return false;
+    if (d.deviceId === 'smart-speaker' && rawIds.has('ai-nha')) return false;
+    return true;
+  });
 
   if (!accessibleDocs || accessibleDocs.length === 0) {
     return {
@@ -95,23 +111,32 @@ export async function getDailyBriefing(userId, now = new Date()) {
       hasRealHistory = true;
     }
 
-    if (!latest) {
+    const live = liveById.get(devId);
+    const liveOnline = Boolean(live && live.brokerConnected && live.fresh);
+
+    if (!latest && !live?.data) {
       offlineCount++;
       continue;
     }
 
-    // Đánh giá freshness động theo thời gian hiện tại
-    const freshness = evaluateFreshness(latest.observedAt, latest.brokerConnected, currentTime);
-    if (freshness.isOnline) {
+    if (liveOnline) {
       onlineCount++;
-    } else if (freshness.isStale) {
-      staleCount++;
+    } else if (latest) {
+      // Đánh giá freshness động theo thời gian hiện tại
+      const freshness = evaluateFreshness(latest.observedAt, latest.brokerConnected, currentTime);
+      if (freshness.isOnline) {
+        onlineCount++;
+      } else if (freshness.isStale) {
+        staleCount++;
+      } else {
+        offlineCount++;
+      }
     } else {
       offlineCount++;
     }
 
-    const data = latest.data || {};
-    const timestamp = latest.observedAt;
+    const data = (liveOnline && live?.data) ? live.data : (latest?.data || live?.data || {});
+    const timestamp = (liveOnline && live?.sampleAt) ? new Date(live.sampleAt) : (latest?.observedAt || currentTime);
 
     // Phân tích sự kiện theo từng loại thiết bị có liên kết dữ liệu gốc
     if (devId === 'environment-sensor') {

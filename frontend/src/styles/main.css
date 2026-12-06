@@ -376,7 +376,7 @@ a:hover {
 .au-brand-badge-inner {
   width: 100%;
   height: 100%;
-  background: #253b2f;
+  background: #ffffff;
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -387,6 +387,13 @@ a:hover {
 .au-brand-badge-inner svg {
   width: 20px;
   height: 20px;
+}
+.au-brand-badge-inner img,
+.brand-badge-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
 }
 
 .au-brand-name {
@@ -821,7 +828,7 @@ a:hover {
 .brand-badge-inner {
   width: 100%;
   height: 100%;
-  background: var(--color-primary-light);
+  background: #ffffff;
   border-radius: 10px;
   display: flex;
   align-items: center;

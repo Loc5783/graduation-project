@@ -11,6 +11,7 @@ import { createEnvironmentSensorRouter } from '../../modules/environment-sensor/
 import { smartPlugRoutes } from '../../modules/smart-plug/smartPlugRoutes.js';
 import { createHouseModeRouter } from './houseModeRoutes.js';
 import { createDailyBriefingRouter } from './dailyBriefingRoutes.js';
+import { createAssistantRouter } from './assistantRoutes.js';
 import { createAlertGuidanceRouter } from './alertGuidanceRoutes.js';
 import { createMaintenanceRouter } from './maintenanceRoutes.js';
 import { createAiAnomalyRouter } from './aiAnomalyRoutes.js';
@@ -29,7 +30,8 @@ export function registerApiRoutes(app, options = {}, { envTelemetry } = {}) {
   app.use('/api/my-devices', createMyDeviceRouter(options.myDeviceOptions));
   app.use('/api/my-devices', createMaintenanceRouter());
   app.use('/api/house-mode', createHouseModeRouter());
-  app.use('/api/daily-briefing', createDailyBriefingRouter());
+  app.use('/api/daily-briefing', createDailyBriefingRouter({ deviceHub: options.liveDeviceOptions?.deviceHub }));
+  app.use('/api/ai-assistant', createAssistantRouter({ deviceHub: options.liveDeviceOptions?.deviceHub }));
   app.use('/api/alerts', createAlertGuidanceRouter());
   app.use('/api/ai/anomalies', createAiAnomalyRouter());
   app.use('/api/support', createSupportRouter(options.supportOptions));

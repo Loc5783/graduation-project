@@ -368,7 +368,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       const cards = container.querySelectorAll('.overview-card');
       expect(cards).toHaveLength(6);
 
-      ['Thùng rác thông minh', 'Khóa cửa thông minh', 'Trợ lý AI', 'Nhà bếp', 'Đèn 5 khu vực'].forEach((name) => {
+      ['Thùng rác thông minh', 'Khóa cửa thông minh', 'Trợ lý Jack', 'Nhà bếp', 'Đèn 5 khu vực'].forEach((name) => {
         expect(container.textContent).toContain(name);
       });
       expect(container.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
@@ -405,7 +405,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
 
       // Tên tiếng Anh của 5 mục thiết bị
       expect(container.textContent).toContain('Smart Door Lock');
-      expect(container.textContent).toContain('AI Assistant');
+      expect(container.textContent).toContain('Jack Assistant');
       expect(container.textContent).toContain('Kitchen');
       expect(container.textContent).toContain('Lights (5 zones)');
       expect(container.textContent).not.toContain('Smart Device Timer');
@@ -907,7 +907,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       // 6 mục: thùng rác, khóa cửa, cửa sổ, trợ lý AI (+ loa), nhà bếp (+ quạt), đèn; không còn hẹn giờ
       expect(sidebar.textContent).toContain('Thùng rác thông minh');
       expect(sidebar.textContent).toContain('Khóa cửa thông minh');
-      expect(sidebar.textContent).toContain('Trợ lý AI');
+      expect(sidebar.textContent).toContain('Trợ lý Jack');
       expect(sidebar.textContent).toContain('Nhà bếp');
       expect(sidebar.textContent).toContain('Đèn 5 khu vực');
       expect(sidebar.textContent).not.toContain('Hẹn giờ thiết bị thông minh');
@@ -922,7 +922,7 @@ describe('Hoàn thiện Dashboard, Header VI/EN và Trạng thái Hub', () => {
       });
 
       expect(sidebar.textContent).toContain('Smart Door Lock');
-      expect(sidebar.textContent).toContain('AI Assistant');
+      expect(sidebar.textContent).toContain('Jack Assistant');
       expect(sidebar.textContent).toContain('Kitchen');
       expect(sidebar.textContent).toContain('Lights (5 zones)');
       expect(sidebar.textContent).not.toContain('Smart Device Timer');

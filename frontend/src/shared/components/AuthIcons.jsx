@@ -1,3 +1,5 @@
+import smartHomeLogo from '../../assets/smarthome-logo.png';
+
 /**
  * Icon SVG và Brand Identity dùng chung cho toàn bộ ứng dụng:
  * Màn hình Xác thực (Auth) & Bảng điều khiển (Dashboard).
@@ -276,7 +278,7 @@ export function BrandHeader({ subtitle = '', showSubtitle = true, className = ''
     <div className={`brand-identity ${className}`.trim()}>
       <div className="brand-badge-box" aria-hidden="true">
         <div className="brand-badge-inner">
-          <ShieldBrandIcon />
+          <img src={smartHomeLogo} alt="" />
         </div>
       </div>
       <div className="brand-text-block">
@@ -300,7 +302,7 @@ export function AuthBrandHeader({ subtitle = '' }) {
     <div className="au-brand-header">
       <div className="au-brand-badge" aria-hidden="true">
         <div className="au-brand-badge-inner">
-          <ShieldBrandIcon />
+          <img src={smartHomeLogo} alt="" />
         </div>
       </div>
       <div className="au-brand-text-wrap">

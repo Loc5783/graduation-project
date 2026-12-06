@@ -3,7 +3,8 @@ import { useAuthContext } from './AuthContext.jsx';
 import { apiRequest, isPreviewMode } from '../services/authService.js';
 
 const EMPTY = { devices: [], loading: false, error: false, receivedAt: null };
-const POLL_MS = 1000;
+const POLL_MS = 1500;
+const MAX_TRANSIENT_FAILURES = 3;
 function sameReading(a,b) { return a && a.sampleAt === b.sampleAt && JSON.stringify(a.data) === JSON.stringify(b.data); }
 export const LiveDeviceContext = createContext({ ...EMPTY, refresh: () => {} });
 export const useLiveDevices = () => useContext(LiveDeviceContext);
@@ -22,6 +23,7 @@ export function LiveDeviceProvider({ children }) {
     let timer;
     let inFlight = false;
     let again = false;
+    let consecutiveFailures = 0;
     const controller = new AbortController();
     setSnapshot({ ...EMPTY, userId, loading: true });
     const poll = async () => {
@@ -37,12 +39,21 @@ export function LiveDeviceProvider({ children }) {
           typeof d.fresh === 'boolean' && typeof d.brokerConnected === 'boolean' &&
           (d.ageSeconds === null || (typeof d.ageSeconds === 'number' && Number.isFinite(d.ageSeconds) && d.ageSeconds >= 0)) &&
           (d.data === null || (typeof d.data === 'object' && !Array.isArray(d.data))))) {
-          setSnapshot(prev => ({ ...prev, loading: false, error: true }));
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= MAX_TRANSIENT_FAILURES) {
+            setSnapshot(prev => ({ ...prev, loading: false, error: true }));
+          }
         } else {
+          consecutiveFailures = 0;
           setSnapshot(prev => ({ userId, devices: devices.map(d => {const old=prev.userId===userId ? prev.devices.find(x=>x.id===d.id) : null; return sameReading(old,d) ? {...d,data:old.data} : d;}), receivedAt: Date.now(), loading: false, error: false }));
         }
       } catch {
-        if (active) setSnapshot(prev => ({ ...prev, loading: false, error: true }));
+        if (active) {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= MAX_TRANSIENT_FAILURES) {
+            setSnapshot(prev => ({ ...prev, loading: false, error: true }));
+          }
+        }
       } finally {
         inFlight = false;
       }

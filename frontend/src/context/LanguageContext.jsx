@@ -119,7 +119,7 @@ export const dictionary = {
     // Device Names (5 Smart Devices)
     device_smart_door_lock: 'Khóa cửa thông minh',
     device_smart_speaker: 'Loa thông minh',
-    device_ai_nha: 'Trợ lý AI',
+    device_ai_nha: 'Trợ lý Jack',
     device_fan: 'Quạt bếp',
     device_lights: 'Đèn 5 khu vực',
     device_window_sensor: 'Cửa sổ thông minh',
@@ -574,7 +574,7 @@ export const dictionary = {
     // Device Names (5 Smart Devices)
     device_smart_door_lock: 'Smart Door Lock',
     device_smart_speaker: 'Smart Speaker',
-    device_ai_nha: 'AI Assistant',
+    device_ai_nha: 'Jack Assistant',
     device_fan: 'Kitchen Fan',
     device_lights: 'Lights (5 zones)',
     device_window_sensor: 'Smart Window',

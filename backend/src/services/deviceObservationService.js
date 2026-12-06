@@ -19,13 +19,17 @@ function alertKind(item) {
     if (gas.level === 3) return 'GAS_DANGER';
     if (gas.level === 2) return 'GAS_WARNING';
   }
-  if (item.id === 'window-sensor' && item.data.alarm === true) return 'WINDOW_ALARM';
+  if (item.id === 'window-sensor') {
+    if (item.data.alarm === true || item.data.tamper === true) return 'WINDOW_ALARM';
+    if (item.data.doorOpen === true || item.data.windowOpen === true) return 'WINDOW_OPEN';
+  }
   if (item.id === 'smart-bin' && (Number.isFinite(item.data.fillPercent) ? item.data.fillPercent >= 85 : item.data.full === true)) return 'BIN_FULL';
   if (item.id === 'smart-door-lock') {
     if (item.data.forcedOpen === true) return 'FORCED_OPEN';
-    if (item.data.heldOpen === true) return 'HELD_OPEN';
     if (item.data.tamper === true) return 'TAMPER';
     if (item.data.alarm === true) return 'DOOR_ALARM';
+    if (item.data.heldOpen === true) return 'HELD_OPEN';
+    if (item.data.doorOpen === true) return 'DOOR_OPEN';
   }
   return null;
 }
@@ -81,6 +85,13 @@ export function getAlertDetails(item, kind) {
       message: `Thùng rác thông minh đã đầy (${pct}). Hãy đổ rác.`
     };
   }
+  if (kind === 'DOOR_OPEN' || kind === 'WINDOW_OPEN') {
+    return {
+      severity: 'warning',
+      title: kind === 'WINDOW_OPEN' ? 'CẢNH BÁO MỞ CỬA SỔ KHI ĐI VẮNG' : 'CẢNH BÁO MỞ CỬA CHÍNH KHI ĐI VẮNG',
+      message: `Thiết bị ${item.id} ghi nhận cửa vừa mở.`
+    };
+  }
   if (kind === 'DOOR_ALARM' || kind === 'HELD_OPEN') {
     return {
       severity: 'warning',
@@ -103,11 +114,13 @@ async function notifyResponsibleUsers(item, eventCode, kind, observedAt) {
   const recipients = await User.find({ _id: { $in: userIds } }).select('_id settings');
   const eventType = eventCode === 'DEVICE_DISCONNECTED' ? 'deviceDisconnected' : 'unusualAccess';
   const baseSeverity = kind === 'GAS_DANGER' || kind === 'FORCED_OPEN' || kind === 'TAMPER' ? 'urgent' : 'warning';
+  let alertedCount = 0;
   for (const user of recipients) {
     const modeEval = await evaluateAlertPriorityByHouseMode(user._id, kind, baseSeverity);
     if (!modeEval.shouldAlert) {
       continue;
     }
+    alertedCount += 1;
     await dispatchNotification({
       user,
       eventCode,
@@ -118,6 +131,7 @@ async function notifyResponsibleUsers(item, eventCode, kind, observedAt) {
       now: observedAt
     });
   }
+  return alertedCount;
 }
 
 export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl = process.env.IOT_GATEWAY_URL || 'http://127.0.0.1:8001', now = () => new Date() } = {}) {
@@ -186,18 +200,20 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
         // C. Chuyển trạng thái: Cảnh báo cảm biến mới hoặc thay đổi mức độ (Gas, Cửa, v.v.)
         if (signal && (!prior || prior.signal !== signal || epochChanged)) {
           const details = getAlertDetails(item, signal);
-          await notifyResponsibleUsers(item, 'DEVICE_ALERT', signal, observedAt);
-          await raiseIncident({
-            deviceId: item.id,
-            type: signal,
-            severity: details.severity,
-            title: details.title,
-            message: details.message,
-            messageCode: signal,
-            metadata: item.data,
-            now: observedAt,
-            fetchImpl
-          }).catch(err => console.warn('[Observer Incident] Lỗi raiseIncident signal:', err?.message));
+          const alertedCount = await notifyResponsibleUsers(item, 'DEVICE_ALERT', signal, observedAt);
+          if (alertedCount > 0) {
+            await raiseIncident({
+              deviceId: item.id,
+              type: signal,
+              severity: details.severity,
+              title: details.title,
+              message: details.message,
+              messageCode: signal,
+              metadata: item.data,
+              now: observedAt,
+              fetchImpl
+            }).catch(err => console.warn('[Observer Incident] Lỗi raiseIncident signal:', err?.message));
+          }
         } else if (prior?.signal && !signal && item.fresh) {
           // D. Dữ liệu trở lại bình thường an toàn -> Giải quyết sự cố
           await resolveIncident({

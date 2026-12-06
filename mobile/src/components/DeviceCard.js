@@ -54,7 +54,7 @@ const DEVICE_CONFIG = {
     color: '#0ea5e9'
   },
   'ai-nha': {
-    name: 'Trợ lý AI Nhà',
+    name: 'Trợ lý Jack',
     iconName: 'mic-outline',
     iconFamily: 'Ionicons',
     color: '#7c3aed'
