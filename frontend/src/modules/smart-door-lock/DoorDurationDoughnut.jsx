@@ -6,14 +6,14 @@ import { useLanguage } from '../../context/LanguageContext.jsx';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-function formatDuration(totalSec) {
+function formatDuration(totalSec, en = false) {
   if (!totalSec || totalSec <= 0) return '0s';
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
-  if (m > 0) return `${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
-  return `${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+  if (h > 0) return `${h}h ${m}m ${formatMeasurement(s, en)}s`;
+  if (m > 0) return `${m}m ${formatMeasurement(s, en)}s`;
+  return `${formatMeasurement(s, en)}s`;
 }
 
 export default function DoorDurationDoughnut({ durations = {} }) {
@@ -94,13 +94,13 @@ export default function DoorDurationDoughnut({ durations = {} }) {
               const label = context.label || '';
               const sec = context.raw || 0;
               const pct = totalSeconds > 0 ? Math.round((sec / totalSeconds) * 100) : 0;
-              return ` ${label}: ${formatDuration(sec)} (${pct}%)`;
+              return ` ${label}: ${formatDuration(sec, isEn)} (${pct}%)`;
             }
           }
         }
       }
     };
-  }, [totalSeconds]);
+  }, [totalSeconds, isEn]);
 
   return (
     <div className="door-doughnut-card">
@@ -119,7 +119,7 @@ export default function DoorDurationDoughnut({ durations = {} }) {
         <div className="door-doughnut-canvas-wrap">
           <Doughnut data={chartData} options={options} />
           <div className="door-doughnut-center-label">
-            <span className="door-doughnut-center-val">{formatDuration(totalSeconds)}</span>
+            <span className="door-doughnut-center-val">{formatDuration(totalSeconds, isEn)}</span>
             <span className="door-doughnut-center-sub">{isEn ? 'Observed' : 'Đã quan sát'}</span>
           </div>
         </div>
@@ -131,7 +131,7 @@ export default function DoorDurationDoughnut({ durations = {} }) {
               <span className="door-legend-name">{isEn ? 'Closed' : 'Cửa đóng'}</span>
             </div>
             <div className="door-legend-item-stat">
-              <span className="door-legend-sec">{formatDuration(closedSeconds)}</span>
+              <span className="door-legend-sec">{formatDuration(closedSeconds, isEn)}</span>
               <span className="door-legend-pct">{shares.closedPct}%</span>
             </div>
           </div>
@@ -142,7 +142,7 @@ export default function DoorDurationDoughnut({ durations = {} }) {
               <span className="door-legend-name">{isEn ? 'Open' : 'Cửa mở'}</span>
             </div>
             <div className="door-legend-item-stat">
-              <span className="door-legend-sec">{formatDuration(openSeconds)}</span>
+              <span className="door-legend-sec">{formatDuration(openSeconds, isEn)}</span>
               <span className="door-legend-pct">{shares.openPct}%</span>
             </div>
           </div>
@@ -153,7 +153,7 @@ export default function DoorDurationDoughnut({ durations = {} }) {
               <span className="door-legend-name">{isEn ? 'Offline / Unknown' : 'Ngoại tuyến / Chưa rõ'}</span>
             </div>
             <div className="door-legend-item-stat">
-              <span className="door-legend-sec">{formatDuration(offlineSeconds)}</span>
+              <span className="door-legend-sec">{formatDuration(offlineSeconds, isEn)}</span>
               <span className="door-legend-pct">{shares.offlinePct}%</span>
             </div>
           </div>

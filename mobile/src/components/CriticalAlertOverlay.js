@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useAlerts } from '../context/AlertContext';
@@ -9,6 +9,21 @@ import { vibrateAlarm, cancelAlarmVibration } from '../utils/alarmVibration';
 // LƯU Ý: cần chạy "npx expo install expo-audio" trong thư mục mobile trước khi build,
 // nếu chưa có gói này ứng dụng sẽ không build được (xem README/hướng dẫn đi kèm).
 const ALARM_SOUND = require('../../assets/alarm.wav');
+
+// Thao tác trên player để ngoài component: player là đối tượng native, không phải state React.
+function startAlarmSound(player) {
+  player.loop = true;
+  player.play();
+}
+
+function stopAlarmSound(player, rewind = false) {
+  try {
+    player.pause();
+    if (rewind) player.seekTo(0);
+  } catch {
+    // bỏ qua nếu player chưa sẵn sàng
+  }
+}
 
 /**
  * Lớp phủ toàn màn hình màu đỏ khi có cảnh báo NGUY HIỂM (gas, cạy cửa, quá tải điện...).
@@ -20,7 +35,7 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
   const criticalAlert = activeAlerts.find((a) => a.severity === 'CRITICAL') || null;
   const visible = Boolean(criticalAlert);
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(1));
   const player = useAudioPlayer(ALARM_SOUND);
 
   useEffect(() => {
@@ -36,8 +51,7 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
       (async () => {
         try {
           await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
-          player.loop = true;
-          player.play();
+          startAlarmSound(player);
         } catch {
           // Thiết bị không hỗ trợ phát âm thanh: vẫn còn rung + toàn màn hình đỏ cảnh báo
         }
@@ -53,22 +67,13 @@ export default function CriticalAlertOverlay({ onOpenAlerts }) {
       loopAnim.start();
     } else {
       cancelAlarmVibration();
-      try {
-        player.pause();
-        player.seekTo(0);
-      } catch {
-        // bỏ qua nếu player chưa sẵn sàng
-      }
+      stopAlarmSound(player, true);
     }
 
     return () => {
       cancelAlarmVibration();
       loopAnim?.stop();
-      try {
-        player.pause();
-      } catch {
-        // bỏ qua nếu player chưa sẵn sàng
-      }
+      stopAlarmSound(player);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, criticalAlert?.id, isVibrationEnabled]);

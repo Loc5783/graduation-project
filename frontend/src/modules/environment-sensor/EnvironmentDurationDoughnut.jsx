@@ -6,14 +6,14 @@ import { useLanguage } from '../../context/LanguageContext.jsx';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-function formatDuration(totalSec) {
+function formatDuration(totalSec, en = false) {
   if (!totalSec || totalSec <= 0) return '0s';
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
-  if (m > 0) return `${m}m ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
-  return `${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+  if (h > 0) return `${h}h ${m}m ${formatMeasurement(s, en)}s`;
+  if (m > 0) return `${m}m ${formatMeasurement(s, en)}s`;
+  return `${formatMeasurement(s, en)}s`;
 }
 
 export default function EnvironmentDurationDoughnut({ durations = {} }) {
@@ -96,13 +96,13 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
             label: function (context) {
               const sec = context.raw || 0;
               const pct = totalSeconds > 0 ? Math.round((sec / totalSeconds) * 100) : 0;
-              return ` ${context.label}: ${formatDuration(sec)} (${pct}%)`;
+              return ` ${context.label}: ${formatDuration(sec, isEn)} (${pct}%)`;
             }
           }
         }
       }
     };
-  }, [totalSeconds]);
+  }, [totalSeconds, isEn]);
 
   return (
     <div className="env-doughnut-card">
@@ -121,7 +121,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
         <div className="env-doughnut-canvas-wrap">
           <Doughnut data={chartData} options={options} />
           <div className="env-doughnut-center-label">
-            <span className="env-doughnut-center-val">{formatDuration(totalSeconds)}</span>
+            <span className="env-doughnut-center-val">{formatDuration(totalSeconds, isEn)}</span>
             <span className="env-doughnut-center-sub">{isEn ? 'Observed' : 'Đã quan sát'}</span>
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
               <span className="env-legend-name">{isEn ? 'Safe' : 'Bình thường'}</span>
             </div>
             <div className="env-legend-item-stat">
-              <span className="env-legend-sec">{formatDuration(safeSeconds)}</span>
+              <span className="env-legend-sec">{formatDuration(safeSeconds, isEn)}</span>
               <span className="env-legend-pct">{shares.safePct}%</span>
             </div>
           </div>
@@ -144,7 +144,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
               <span className="env-legend-name">{isEn ? 'Warning' : 'Cảnh báo'}</span>
             </div>
             <div className="env-legend-item-stat">
-              <span className="env-legend-sec">{formatDuration(warningSeconds)}</span>
+              <span className="env-legend-sec">{formatDuration(warningSeconds, isEn)}</span>
               <span className="env-legend-pct">{shares.warnPct}%</span>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
               <span className="env-legend-name">{isEn ? 'Danger' : 'Nguy hiểm'}</span>
             </div>
             <div className="env-legend-item-stat">
-              <span className="env-legend-sec">{formatDuration(dangerSeconds)}</span>
+              <span className="env-legend-sec">{formatDuration(dangerSeconds, isEn)}</span>
               <span className="env-legend-pct">{shares.dangPct}%</span>
             </div>
           </div>
@@ -166,7 +166,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
               <span className="env-legend-name">{isEn ? 'Warm-up' : 'Làm nóng'}</span>
             </div>
             <div className="env-legend-item-stat">
-              <span className="env-legend-sec">{formatDuration(warmupSeconds)}</span>
+              <span className="env-legend-sec">{formatDuration(warmupSeconds, isEn)}</span>
               <span className="env-legend-pct">{shares.warmPct}%</span>
             </div>
           </div>
@@ -177,7 +177,7 @@ export default function EnvironmentDurationDoughnut({ durations = {} }) {
               <span className="env-legend-name">{isEn ? 'Offline / Unknown' : 'Ngoại tuyến / Chưa rõ'}</span>
             </div>
             <div className="env-legend-item-stat">
-              <span className="env-legend-sec">{formatDuration(offlineSeconds)}</span>
+              <span className="env-legend-sec">{formatDuration(offlineSeconds, isEn)}</span>
               <span className="env-legend-pct">{shares.offPct}%</span>
             </div>
           </div>

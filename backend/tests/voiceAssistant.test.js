@@ -28,10 +28,16 @@ const examples = [
   ['mở cửa sổ', { kind: 'DEVICE', deviceId: 'window-sensor', command: 'open' }],
   ['đóng cửa sổ', { kind: 'DEVICE', deviceId: 'window-sensor', command: 'close' }],
   ['bật quạt', { kind: 'DEVICE', deviceId: 'fan', command: 'ON' }],
-  ['chế độ đi vắng', { kind: 'HOUSE_MODE', mode: 'AWAY' }]
+  ['chế độ đi vắng', { kind: 'HOUSE_MODE', mode: 'AWAY' }],
+  // "tất cả" và "tắt" cùng thành "tat" khi bỏ dấu: "bật tất cả" vẫn phải là bật.
+  ['Bật tất cả đèn', { kind: 'DEVICE', deviceId: 'lights', command: 'ALL:1' }],
+  ['Hello Jack mở tất cả đèn', { kind: 'DEVICE', deviceId: 'lights', command: 'ALL:1' }],
+  ['bat tat ca den', { kind: 'DEVICE', deviceId: 'lights', command: 'ALL:1' }],
+  ['Tắt tất cả đèn', { kind: 'DEVICE', deviceId: 'lights', command: 'ALL:0' }],
+  ['tat tat ca den', { kind: 'DEVICE', deviceId: 'lights', command: 'ALL:0' }]
 ];
 
-function makeApp({ canControl = true, publishResult = { sent: true } } = {}) {
+function makeApp({ canControl = true, publishResult = { sent: true }, deviceState } = {}) {
   const publishCommand = vi.fn(async () => publishResult);
   const getDeviceAccess = vi.fn(async (_userId, deviceId) => ({
     canControl,
@@ -41,7 +47,7 @@ function makeApp({ canControl = true, publishResult = { sent: true } } = {}) {
   app.use(express.json());
   app.use('/api/ai-assistant', createAssistantRouter({
     auth: (req, _res, next) => { req.user = { _id: 'owner' }; next(); },
-    deviceHub: { publishCommand },
+    deviceHub: deviceState ? { publishCommand, deviceState } : { publishCommand },
     deviceAccessService: { getDeviceAccess }
   }));
   return { app, publishCommand, getDeviceAccess };
@@ -123,5 +129,21 @@ describe('web voice assistant', () => {
       .set('Origin', 'http://127.0.0.1:5000').send({ text: 'hello jex' });
     expect(res.status).toBe(503);
     expect(res.body.code).toBe('BROKER_OFFLINE');
+  });
+
+  it('says the target device is offline instead of claiming the command was sent', async () => {
+    const { app, publishCommand } = makeApp({ deviceState: (id) => ({ device: id, fresh: id !== 'fan' }) });
+    const fan = await request(app).post('/api/ai-assistant/command')
+      .set('Origin', 'http://127.0.0.1:5000').send({ text: 'bật quạt' });
+    expect(fan.status).toBe(503);
+    expect(fan.body.code).toBe('DEVICE_OFFLINE');
+    expect(fan.body.message).toMatch(/Quạt bếp đang mất kết nối/);
+    expect(publishCommand).not.toHaveBeenCalledWith('fan', 'ON');
+    expect(publishCommand).toHaveBeenCalledWith('ai-nha', jexAudioUrl('offline'));
+
+    const lights = await request(app).post('/api/ai-assistant/command')
+      .set('Origin', 'http://127.0.0.1:5000').send({ text: 'bật tất cả đèn' });
+    expect(lights.status).toBe(200);
+    expect(publishCommand).toHaveBeenCalledWith('lights', 'ALL:1');
   });
 });

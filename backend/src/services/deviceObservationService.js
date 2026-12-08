@@ -11,6 +11,11 @@ import { isDeviceUnderMaintenance } from './deviceAccess.js';
 
 const DEVICE_HISTORY_DAYS = 30;
 const DAY_MS = 86400000;
+// Chống báo động dồn dập khi cảm biến dao động (vd. cảm biến rung của khóa cửa bật/tắt
+// liên tục): cùng thiết bị + cùng loại cảnh báo chỉ báo lại khi tín hiệu đã yên đủ lâu,
+// hoặc nhắc lại định kỳ nếu vẫn dao động. Cảnh báo khác loại (leo thang) vẫn báo ngay.
+export const ALERT_REPEAT_QUIET_MS = 2 * 60 * 1000;
+export const ALERT_REPEAT_REMINDER_MS = 10 * 60 * 1000;
 
 function alertKind(item) {
   if (!item.fresh || !item.data) return null;
@@ -136,6 +141,8 @@ async function notifyResponsibleUsers(item, eventCode, kind, observedAt) {
 
 export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl = process.env.IOT_GATEWAY_URL || 'http://127.0.0.1:8001', now = () => new Date() } = {}) {
   const lastWritten = new Map();
+  // `${deviceId}:${signal}` -> { alertedAt, lastSeenAt, epoch }
+  const recentAlerts = new Map();
   let busy = false;
   async function poll() {
     if (busy) return false;
@@ -197,11 +204,25 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
           }).catch(err => console.warn('[Observer Incident] Lỗi resolveIncident offline:', err?.message));
         }
 
+        const nowMs = observedAt.getTime();
+        const epoch = reg?.ownershipEpoch ?? null;
+        const recentKey = signal ? `${item.id}:${signal}` : null;
+        const recent = recentKey ? recentAlerts.get(recentKey) : null;
+
         // C. Chuyển trạng thái: Cảnh báo cảm biến mới hoặc thay đổi mức độ (Gas, Cửa, v.v.)
         if (signal && (!prior || prior.signal !== signal || epochChanged)) {
+          const flapping = recent && !epochChanged && recent.epoch === epoch &&
+            nowMs - recent.lastSeenAt < ALERT_REPEAT_QUIET_MS &&
+            nowMs - recent.alertedAt < ALERT_REPEAT_REMINDER_MS;
+          if (flapping) {
+            // Cùng sự kiện vừa báo xong còn đang dao động: không mở sự cố/thông báo mới.
+            recent.lastSeenAt = nowMs;
+            continue;
+          }
           const details = getAlertDetails(item, signal);
           const alertedCount = await notifyResponsibleUsers(item, 'DEVICE_ALERT', signal, observedAt);
           if (alertedCount > 0) {
+            recentAlerts.set(recentKey, { alertedAt: nowMs, lastSeenAt: nowMs, epoch });
             await raiseIncident({
               deviceId: item.id,
               type: signal,
@@ -224,6 +245,9 @@ export function createDeviceObserver({ fetchImpl = globalThis.fetch, gatewayUrl 
             now: observedAt,
             fetchImpl
           }).catch(err => console.warn('[Observer Incident] Lỗi resolveIncident signal:', err?.message));
+        } else if (signal && recent) {
+          // Cảnh báo vẫn đang kéo dài: thời gian "yên" tính từ lúc tín hiệu thật sự tắt.
+          recent.lastSeenAt = nowMs;
         }
       }
       return true;

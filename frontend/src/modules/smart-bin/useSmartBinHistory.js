@@ -134,8 +134,6 @@ export function useSmartBinHistory() {
     // 2.3. Phát hiện thay đổi trạng thái để ghi nhật ký
     const newEvents = [];
     const prevLive = prevFreshRef.current;
-    const prevLid = prevLidRef.current;
-    const prevMode = prevModeRef.current;
     const prevSensor = prevSensorOkRef.current;
     const prevFull = prevFullAlertRef.current;
 

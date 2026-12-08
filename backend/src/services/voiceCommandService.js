@@ -36,8 +36,11 @@ export function parseVoiceCommand(rawText = '') {
     return { kind: 'WAKE_ONLY', replyText: 'Dạ, Jack đang nghe bạn nói.' };
   }
 
-  const turnOn = /\b(bat|mo|kich hoat|len)\b/.test(cmd);
-  const turnOff = /\b(tat|ngat|dong|khoa|chot|xuong)\b/.test(cmd);
+  // Bỏ dấu thì "tất cả" (toàn bộ) và "tắt" (ngắt) đều thành "tat": gỡ cụm "tat ca" trước
+  // khi đoán động từ, nếu không "bật tất cả đèn" bị hiểu thành lệnh tắt.
+  const verbText = cmd.replace(/\btat ca\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const turnOn = /\b(bat|mo|kich hoat|len)\b/.test(verbText);
+  const turnOff = /\b(tat|ngat|dong|khoa|chot|xuong)\b/.test(verbText);
 
   // 1. Chế độ sinh hoạt
   if (cmd.includes('che do') || cmd.includes('di vang') || cmd.includes('di ngu') || cmd.includes('o nha')) {
@@ -122,6 +125,13 @@ export function parseVoiceCommand(rawText = '') {
   return { kind: 'UNKNOWN', replyText: `Jack chưa hiểu lệnh "${rawText}". Hãy thử: bật đèn phòng ngủ, mở cửa sổ, mở cửa chính hoặc bật quạt.` };
 }
 
+const DEVICE_LABELS = Object.freeze({
+  lights: 'Đèn 5 khu vực',
+  fan: 'Quạt bếp',
+  'window-sensor': 'Cửa sổ',
+  'smart-door-lock': 'Khóa cửa chính'
+});
+
 async function speakOnEsp(deviceHub, key) {
   if (!deviceHub) return { sent: false, reason: 'HUB_DISABLED' };
   try {
@@ -184,6 +194,21 @@ export async function executeVoiceCommand({ userId, text, deviceHub, deviceAcces
 
   if (!deviceHub) {
     return { ok: false, status: 503, code: 'HUB_DISABLED', replyText: 'Bridge MQTT chưa bật trên máy chủ.' };
+  }
+
+  // ESP gửi số đo 2-5 giây/lần; không còn số đo mới nghĩa là thiết bị mất nguồn hoặc Wi-Fi.
+  // Báo thẳng cho người dùng thay vì trả lời "đã gửi" cho một lệnh không ai nhận.
+  const targetState = typeof deviceHub.deviceState === 'function' ? deviceHub.deviceState(parsed.deviceId) : null;
+  if (targetState && !targetState.fresh) {
+    await speakOnEsp(deviceHub, 'offline');
+    const label = DEVICE_LABELS[parsed.deviceId] || 'Thiết bị';
+    return {
+      ok: false,
+      status: 503,
+      code: 'DEVICE_OFFLINE',
+      ...parsed,
+      replyText: `${label} đang mất kết nối nên Jack chưa gửi lệnh. Hãy kiểm tra nguồn và Wi-Fi của thiết bị.`
+    };
   }
 
   const result = await deviceHub.publishCommand(parsed.deviceId, parsed.command);

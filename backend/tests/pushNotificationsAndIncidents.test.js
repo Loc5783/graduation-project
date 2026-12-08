@@ -845,6 +845,56 @@ describe('Push Notifications & Incident Lifecycle Audit Tests', () => {
       const resolved = await Incident.findOne({ deviceId: 'smart-door-lock', type: 'DEVICE_OFFLINE' });
       expect(resolved.state).toBe('RESOLVED');
     });
+
+    it('6.3. Cảm biến rung dao động liên tục chỉ tạo một sự cố TAMPER, báo lại khi đã yên đủ lâu', async () => {
+      await RegisteredDevice.deleteMany({});
+      await Incident.deleteMany({ deviceId: 'smart-door-lock' });
+      await RegisteredDevice.create({
+        code: 'PUSHDEV10',
+        deviceId: 'smart-door-lock',
+        ownerUserId: ownerUser._id,
+        claimSecretHash: 'dummyhash123'
+      });
+
+      let tamper = false;
+      let rssi = -40;
+      const mockGatewayFetch = async () => ({
+        ok: true,
+        text: async () => JSON.stringify({
+          'smart-door-lock': {
+            telemetryAgeSeconds: 1,
+            fresh: true,
+            brokerConnected: true,
+            telemetry: { data: { locked: true, forcedOpen: false, tamper, alarm: tamper, wifiRssi: rssi } }
+          }
+        })
+      });
+
+      const start = new Date('2026-11-19T11:00:00Z').getTime();
+      let testTime = new Date(start);
+      const observer = createDeviceObserver({ fetchImpl: mockGatewayFetch, gatewayUrl: 'http://127.0.0.1:8001', now: () => testTime });
+      const step = async (offsetSec, nextTamper) => {
+        testTime = new Date(start + offsetSec * 1000);
+        tamper = nextTamper;
+        rssi -= 1; // số đo đổi mỗi lần để observer luôn ghi nhận bản tin mới
+        await observer.poll();
+      };
+      const tamperCount = () => Incident.countDocuments({ deviceId: 'smart-door-lock', type: 'TAMPER' });
+
+      await step(0, false);
+      await step(10, true);   // rung lần 1 -> báo
+      expect(await tamperCount()).toBe(1);
+      await step(20, false);  // hết rung -> đóng sự cố
+      expect(await Incident.countDocuments({ deviceId: 'smart-door-lock', type: 'TAMPER', state: 'OPEN' })).toBe(0);
+      await step(50, true);   // rung lại sau 30 giây: vẫn đang dao động -> không báo thêm
+      await step(60, false);
+      await step(100, true);
+      await step(110, false);
+      expect(await tamperCount()).toBe(1);
+
+      await step(110 + 150, true); // đã yên hơn 2 phút -> sự kiện mới, báo lại
+      expect(await tamperCount()).toBe(2);
+    });
   });
 
   describe('7. App & Web Shared Record IDs & Synchronization', () => {

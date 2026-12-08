@@ -19,8 +19,6 @@ export default function SmartBinDashboard() {
     distanceCm,
     fillPercent,
     isMeasurementValid,
-    lidOpen,
-    mode,
     timeline,
     events
   } = useSmartBinHistory();

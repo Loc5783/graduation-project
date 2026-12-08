@@ -18,12 +18,12 @@ function formatDuration(sec, en) {
   const s = sec % 60;
 
   if (h > 0) {
-    return `${h}h ${m}${en ? 'm' : 'p'} ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+    return `${h}h ${m}${en ? 'm' : 'p'} ${formatMeasurement(s, en)}s`;
   }
   if (m > 0) {
-    return `${m}${en ? 'm' : 'p'} ${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+    return `${m}${en ? 'm' : 'p'} ${formatMeasurement(s, en)}s`;
   }
-  return `${formatMeasurement(s, typeof en !== 'undefined' ? en : typeof isEn !== 'undefined' ? isEn : false)}s`;
+  return `${formatMeasurement(s, en)}s`;
 }
 
 export default function WindowDurationDoughnut({ durations }) {

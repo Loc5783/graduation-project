@@ -128,7 +128,7 @@ function KitchenBody({ data, fanData, send, sendTo, pending, canControl }) {
 
 function AiNhaBody({ data, send, pending, canControl }) {
   const tones = [['ready', 'Sẵn sàng'], ['ok', 'OK'], ['fail', 'Lỗi'], ['timeout', 'Hết giờ']];
-  const quickCmds = ['Mở cửa', 'Đóng cửa', 'Bật đèn phòng ngủ', 'Tắt đèn phòng ngủ', 'Bật tất cả đèn', 'Tắt tất cả đèn', 'Bật quạt', 'Tắt quạt'];
+  const quickCmds = ['Mở cửa chính', 'Khóa cửa chính', 'Mở cửa sổ', 'Đóng cửa sổ', 'Bật đèn phòng ngủ', 'Tắt đèn phòng ngủ', 'Bật tất cả đèn', 'Tắt tất cả đèn', 'Bật quạt', 'Tắt quạt'];
   const [voiceInput, setVoiceInput] = useState('');
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceReply, setVoiceReply] = useState(null);
