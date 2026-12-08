@@ -324,8 +324,8 @@ export default function DeviceShareManager({ deviceId, isOwner }) {
         <div>
           <h4 className="device-section-title">{isEn ? 'Data collection' : 'Thu thập dữ liệu'}</h4>
           <p className="device-section-desc">{isEn
-            ? 'When off, the server stops storing readings and hides live and historical readings. The ESP may still measure and send data to the local gateway.'
-            : 'Khi tắt, máy chủ ngừng lưu số đo và ẩn dữ liệu trực tiếp, lịch sử. ESP vẫn có thể đo và gửi tới gateway nội bộ.'}</p>
+            ? 'When off, the server stops storing readings and hides live and historical readings. You will also get no alerts from this device (for example gas, forced entry or tampering). The ESP may still measure and send data to the local gateway.'
+            : 'Khi tắt, máy chủ ngừng lưu số đo và ẩn dữ liệu trực tiếp, lịch sử. Bạn cũng sẽ không nhận cảnh báo nào từ thiết bị này (ví dụ rò gas, cạy cửa). ESP vẫn có thể đo và gửi tới gateway nội bộ.'}</p>
         </div>
         <label className="device-collection-toggle"><input type="checkbox" checked={currentDevice?.collectionEnabled !== false}
           onChange={handleCollectionChange} disabled={savingCollection || !currentDevice} />
